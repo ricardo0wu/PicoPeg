@@ -14,7 +14,7 @@
 
 Source audit includes FloatingToolbarPanel, ClotheslinePanel, AppSettings and MenuBarController. Studio owns internal presentation state and preferences. The host never mirrors hidden-tool or passthrough state as an unreliable separate toggle; its actions invoke the real controller, and Studio supplies recovery controls. New toolbar icons use WPF vector geometry, avoiding font-dependent missing glyphs.
 
-A new floating toolbar starts centered near the bottom of the work area. Explicit legacy coordinates are preserved. If they overlap the visible desktop drawing tools, the toolbar temporarily moves out of the way. Closing drawing restores the saved position unless the user has dragged the toolbar during drawing.
+A new floating toolbar starts centered near the bottom of the work area. Explicit legacy coordinates are preserved. Opening or closing the canvas keeps the toolbar in place. If the desktop drawing tools would overlap it, they move below the floating toolbar and return to the top when the toolbar is hidden.
 
 普通启动的外部鼠标键盘操作、主包自检和 Studio STA 结果分别记录。主包自检只渲染自有窗口，Studio STA 使用受控输入，均不能代替实点。具体复验范围及待验项见对应提交的交付报告。
 

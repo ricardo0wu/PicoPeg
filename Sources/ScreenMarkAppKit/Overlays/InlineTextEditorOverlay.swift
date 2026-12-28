@@ -8,6 +8,8 @@ import ScreenMarkCore
 /// CJK IME `hasMarkedText()` protection, and live font/color updates.
 @MainActor
 public final class InlineTextEditorOverlay: NSObject, NSTextFieldDelegate {
+    private static let placeholderFont = NSFont.systemFont(ofSize: 14)
+
     private var containerView: NSView?
     private var blurView: NSVisualEffectView?
     private var textField: NSTextField?
@@ -288,10 +290,11 @@ public final class InlineTextEditorOverlay: NSObject, NSTextFieldDelegate {
         let lines = text.isEmpty
             ? [L10n.string("text_input.placeholder")]
             : text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        let widthFont = text.isEmpty ? Self.placeholderFont : font
         var maxLineW: CGFloat = 0
         for line in lines {
             let sample = line.isEmpty ? " " : line
-            let w = (sample as NSString).size(withAttributes: [.font: font]).width
+            let w = (sample as NSString).size(withAttributes: [.font: widthFont]).width
             maxLineW = max(maxLineW, w)
         }
         let minW = min(168.0, max(64.0, parentBounds.width - 24.0))
@@ -299,10 +302,13 @@ public final class InlineTextEditorOverlay: NSObject, NSTextFieldDelegate {
         let maxAvailW = min(maxBoundW, max(min(200.0, maxBoundW), parentBounds.width - CGFloat(originX) - 24.0))
         let width = min(maxAvailW, max(minW, ceil(maxLineW) + padX * 2 + 36.0))
         let lineCount = max(1, lines.count)
-        let lineHeight = ceil(font.pointSize * 1.30)
         let maxAvailH = max(36.0, parentBounds.height - 24.0)
-        let height = min(maxAvailH, CGFloat(lineCount) * lineHeight + ceil(font.pointSize * 0.12) + padY * 2)
+        let height = min(maxAvailH, CGFloat(lineCount) * lineHeight(for: font) + ceil(font.pointSize * 0.12) + padY * 2)
         return NSSize(width: width, height: height)
+    }
+
+    private func lineHeight(for font: NSFont) -> CGFloat {
+        ceil(font.pointSize * 1.30)
     }
 
     private func isDarkInk(_ rgb: RGBAColor) -> Bool {
@@ -311,10 +317,13 @@ public final class InlineTextEditorOverlay: NSObject, NSTextFieldDelegate {
     }
 
     private func makePlaceholder(font: NSFont, useLightGlass: Bool) -> NSAttributedString {
-        NSAttributedString(
+        // Center the hint within the first annotation line without resizing the caret.
+        let offset = (lineHeight(for: Self.placeholderFont) - lineHeight(for: font)) / 2
+        return NSAttributedString(
             string: L10n.string("text_input.placeholder"),
             attributes: [
-                .font: font,
+                .font: Self.placeholderFont,
+                .baselineOffset: offset,
                 .foregroundColor: useLightGlass
                     ? NSColor.black.withAlphaComponent(0.32)
                     : NSColor.white.withAlphaComponent(0.42)

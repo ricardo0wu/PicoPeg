@@ -33,6 +33,7 @@ internal sealed class EditorWindow : Window
     int pageIndex;
     readonly Image image = new();
     readonly Canvas surface = new();
+    readonly Grid textLayer = new();
     readonly TextBox text = new()
     {
         MinWidth = 180,
@@ -219,7 +220,25 @@ internal sealed class EditorWindow : Window
         image.Width = surface.Width;
         image.Height = surface.Height;
         surface.Children.Add(image);
-        surface.Children.Add(text);
+        // Keep the hint out of the editable string and the exported document.
+        var hint = new TextBlock
+        {
+            Text = T("Type text…", "输入文字…"),
+            FontSize = 14,
+            Foreground = SystemColors.WindowTextBrush,
+            Opacity = .52,
+            Margin = new Thickness(6, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            IsHitTestVisible = false,
+            Visibility = Visibility.Collapsed
+        };
+        void UpdateHint() => hint.Visibility = text.IsVisible && text.Text.Length == 0
+            ? Visibility.Visible : Visibility.Collapsed;
+        text.IsVisibleChanged += (_, _) => UpdateHint();
+        text.TextChanged += (_, _) => UpdateHint();
+        textLayer.Children.Add(text);
+        textLayer.Children.Add(hint);
+        surface.Children.Add(textLayer);
         if (desktop)
         {
             WindowStyle = WindowStyle.None;
@@ -430,8 +449,8 @@ internal sealed class EditorWindow : Window
                 selected = -1;
                 text.Text = "";
             }
-            Canvas.SetLeft(text, start.X);
-            Canvas.SetTop(text, start.Y);
+            Canvas.SetLeft(textLayer, start.X);
+            Canvas.SetTop(textLayer, start.Y);
             text.FontSize = preferences().TextFontSize; text.Foreground = DocumentRenderer.Brush(color);
             text.Visibility = Visibility.Visible;
             e.Handled = true;

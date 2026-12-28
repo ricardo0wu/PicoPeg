@@ -47,6 +47,7 @@ public final class HoverTooltipState: ObservableObject {
 @MainActor
 public final class FloatingToolbarPanel: NSPanel {
     public var hasUserPositioned = false
+    private var didPlaceToolbar = false
     private let hostingView: NSHostingView<FloatingToolbarView>
     public let tooltipState = HoverTooltipState(delaySeconds: 2.0)
     private nonisolated(unsafe) var screenParametersObserver: NSObjectProtocol?
@@ -116,24 +117,25 @@ public final class FloatingToolbarPanel: NSPanel {
 
     public func setVisible(_ visible: Bool, on screen: NSScreen?) {
         if visible {
+            // State changes also call setVisible. Keep the same screen and drag position.
+            guard !isVisible else { return }
             hostingView.layoutSubtreeIfNeeded()
             let fit = hostingView.fittingSize
             let targetWidth = max(1020, ceil(fit.width) + 24)
             let targetHeight: CGFloat = 104
-            if !hasUserPositioned, let screen = screen ?? NSScreen.main {
-                let x = screen.visibleFrame.midX - targetWidth / 2.0
-                let y = screen.visibleFrame.maxY - targetHeight - 10.0
-                setFrame(NSRect(x: x, y: y, width: targetWidth, height: targetHeight), display: true)
-            } else if abs(frame.width - targetWidth) > 2 {
-                let newX = frame.midX - targetWidth / 2.0
-                setFrame(NSRect(x: newX, y: frame.origin.y, width: targetWidth, height: targetHeight), display: true)
+            if !didPlaceToolbar || abs(frame.width - targetWidth) > 2 {
+                var origin = frame.origin
+                if !didPlaceToolbar, !hasUserPositioned, let screen = screen ?? NSScreen.main {
+                    origin.x = screen.visibleFrame.midX - targetWidth / 2.0
+                    origin.y = screen.visibleFrame.maxY - targetHeight - 10.0
+                }
+                setFrame(NSRect(origin: origin, size: NSSize(width: targetWidth, height: targetHeight)), display: true)
+                clampFrameToVisibleScreens(preferredScreen: screen)
+                didPlaceToolbar = true
             }
-            clampFrameToVisibleScreens(preferredScreen: screen)
             hostingView.frame = NSRect(origin: .zero, size: frame.size)
             hostingView.layoutSubtreeIfNeeded()
-            if !isVisible {
-                orderFrontRegardless()
-            }
+            orderFrontRegardless()
         } else if isVisible {
             tooltipState.dismissImmediately()
             orderOut(nil)
@@ -315,29 +317,6 @@ struct FloatingToolbarView: View {
                     controller.toggleWhiteboard()
                 }
 
-                if controller.state.isWhiteboardActive {
-                    let page = controller.state.whiteboardPages.currentIndex + 1
-                    let total = controller.state.whiteboardPages.pageCount
-                    Text(L10n.format("toolbar.whiteboard_page", page, total))
-                        .font(.system(size: 11, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.85))
-                        .padding(.horizontal, 6)
-                    ToolIconButton(
-                        hoverID: "wb-prev",
-                        systemName: "chevron.left",
-                        helpText: "Previous page",
-                        isSelected: false,
-                        tooltipState: tooltipState
-                    ) { controller.whiteboardPreviousPage() }
-                    ToolIconButton(
-                        hoverID: "wb-next",
-                        systemName: "chevron.right",
-                        helpText: "Next page",
-                        isSelected: false,
-                        tooltipState: tooltipState
-                    ) { controller.whiteboardNextPage() }
-                }
-
                 Divider().frame(height: 22)
 
                 // Right-side actions: Undo, Redo, Clear, Full Screenshot, Region Screenshot, Cheatsheet, Settings, Close
@@ -430,7 +409,57 @@ struct FloatingToolbarView: View {
             .shadow(color: .black.opacity(0.28), radius: 12, y: 5)
             .fixedSize()
 
-            // Status banner or 2-second delayed hover tooltip pill
+            // Only the main row determines the panel width, even as the page count changes.
+            Color.clear.frame(height: 34)
+                .overlay {
+                    HStack(spacing: 12) {
+                        feedback.frame(maxWidth: .infinity)
+                        if controller.state.isWhiteboardActive {
+                            whiteboardPager
+                        }
+                    }
+                    .padding(.horizontal, 12)
+                }
+        }
+        .padding(.horizontal, 8)
+        .padding(.top, 4)
+        .frame(maxHeight: .infinity, alignment: .top)
+    }
+
+    private var whiteboardPager: some View {
+        let pages = controller.state.whiteboardPages
+        return HStack(spacing: 3) {
+            ToolIconButton(
+                hoverID: "wb-prev",
+                systemName: "chevron.left",
+                helpText: L10n.string("toolbar.whiteboard_previous"),
+                isSelected: false,
+                disabled: pages.currentIndex == 0,
+                tooltipState: tooltipState
+            ) { controller.whiteboardPreviousPage() }
+            Text(L10n.format("toolbar.whiteboard_page", pages.currentIndex + 1, pages.pageCount))
+                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+                .frame(minWidth: 80)
+            ToolIconButton(
+                hoverID: "wb-next",
+                systemName: "chevron.right",
+                helpText: L10n.string("toolbar.whiteboard_next"),
+                isSelected: false,
+                disabled: pages.currentIndex + 1 >= pages.pageCount,
+                tooltipState: tooltipState
+            ) { controller.whiteboardNextPage() }
+        }
+        .padding(.horizontal, 6)
+        .padding(.vertical, 3)
+        .background(.ultraThinMaterial, in: Capsule())
+        .overlay(Capsule().strokeBorder(Color.white.opacity(0.22), lineWidth: 1))
+        .shadow(color: .black.opacity(0.20), radius: 6, y: 2)
+        .fixedSize()
+    }
+
+    private var feedback: some View {
+        Group {
             if let message = controller.statusBannerMessage {
                 Text(message)
                     .font(.system(size: 11.5, weight: .medium))
@@ -458,9 +487,6 @@ struct FloatingToolbarView: View {
                 Color.clear.frame(height: 24)
             }
         }
-        .padding(.horizontal, 8)
-        .padding(.top, 4)
-        .frame(maxHeight: .infinity, alignment: .top)
     }
 }
 

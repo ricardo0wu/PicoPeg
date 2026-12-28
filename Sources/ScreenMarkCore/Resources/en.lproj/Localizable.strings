@@ -214,6 +214,8 @@
 "banner.barcode_detected" = "Barcode: %@ — copied to clipboard";
 "banner.barcode_none" = "No barcode found in this region";
 "toolbar.whiteboard_page" = "Page %d of %d";
+"toolbar.whiteboard_previous" = "Previous page";
+"toolbar.whiteboard_next" = "Next page";
 "pin.menu.save_png" = "Save as PNG… (⌘S)";
 "pin.menu.reset_scale" = "Reset to 100% Size (⌘0)";
 "pin.menu.opacity_100" = "Opacity: 100%";

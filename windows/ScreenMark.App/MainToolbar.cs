@@ -24,8 +24,7 @@ sealed class MainToolbar : Window
     bool resume, allowClose, closed, dragging, orderQueued;
     Window? drawing, recovery;
     WrapPanel? drawingTools;
-    Point? restorePosition;
-    bool movedDuringDrawing;
+    Thickness drawingToolsMargin;
     HwndSource? drawingSource;
     int suspended;
     public bool CaptureExcluded { get; private set; }
@@ -54,9 +53,8 @@ sealed class MainToolbar : Window
                 {
                     ClampCurrentPosition();
                     var position = PointToScreen(new Point());
-                    restorePosition = null;
-                    movedDuringDrawing = drawing != null;
                     settings.ToolbarX = position.X; settings.ToolbarY = position.Y;
+                    RefreshDrawingOrder();
                     SaveSafely();
                 }
             }
@@ -96,7 +94,8 @@ sealed class MainToolbar : Window
             var command = PresentationCommand(e.Key, e.SystemKey, Keyboard.Modifiers);
             if (command != null) e.Handled = execute?.Invoke(command) ?? false;
         };
-        IsVisibleChanged += (_, _) => { if (IsVisible) RefreshDrawingOrder(); };
+        IsVisibleChanged += (_, _) => RefreshDrawingOrder();
+        SizeChanged += DrawingChanged;
         UpdateState(); timer.Tick += (_, _) => UpdateState(); timer.Start();
         Closed += (_, _) => { closed = true; timer.Stop(); UntrackDrawing(); };
     }
@@ -128,16 +127,23 @@ sealed class MainToolbar : Window
         Position(area, area.Left + (area.Width - ActualWidth * dpi.DpiScaleX) / 2,
             area.Bottom - ActualHeight * dpi.DpiScaleY - 16);
     }
-    void AvoidDrawingTools()
+    void PlaceDrawingTools()
     {
-        if (dragging || movedDuringDrawing || drawingTools is not { IsVisible: true } tools ||
-            PresentationSource.FromVisual(tools) == null || tools.ActualHeight <= 0) return;
-        var bounds = new Rect(tools.PointToScreen(new Point()), tools.PointToScreen(new Point(tools.ActualWidth, tools.ActualHeight)));
-        var origin = PointToScreen(new Point());
-        if (!bounds.IntersectsWith(new Rect(origin, PointToScreen(new Point(ActualWidth, ActualHeight))))) return;
-        // Only displace the live HWND. The saved position must survive both capture and process exit.
-        restorePosition ??= origin;
-        ParkAtBottom(System.Windows.Forms.Screen.FromHandle(new WindowInteropHelper(this).Handle).WorkingArea);
+        if (dragging || drawingTools is not { } tools) return;
+        var margin = drawingToolsMargin;
+        if (IsVisible && tools.IsVisible && tools.Parent is Grid host && tools.ActualHeight > 0)
+        {
+            // Compare against the original row in canvas coordinates, even on mixed-DPI displays.
+            var toolbar = new Rect(host.PointFromScreen(PointToScreen(new Point())),
+                host.PointFromScreen(PointToScreen(new Point(ActualWidth, ActualHeight))));
+            var rowBounds = new Rect(new Point(margin.Left, margin.Top), tools.RenderSize);
+            if (rowBounds.IntersectsWith(toolbar))
+            {
+                var availableTop = host.ActualHeight - tools.ActualHeight - margin.Bottom;
+                margin.Top = Math.Max(margin.Top, Math.Min(toolbar.Bottom + 6, availableTop));
+            }
+        }
+        if (tools.Margin != margin) tools.Margin = margin;
     }
     void ClampCurrentPosition()
     {
@@ -168,6 +174,7 @@ sealed class MainToolbar : Window
                 if (child is WrapPanel { VerticalAlignment: VerticalAlignment.Top } tools)
                 {
                     drawingTools = tools;
+                    drawingToolsMargin = tools.Margin;
                     tools.SizeChanged += DrawingChanged;
                     tools.IsVisibleChanged += RecoveryVisibilityChanged;
                     break;
@@ -220,12 +227,9 @@ sealed class MainToolbar : Window
         {
             drawingTools.SizeChanged -= DrawingChanged;
             drawingTools.IsVisibleChanged -= RecoveryVisibilityChanged;
+            drawingTools.Margin = drawingToolsMargin;
             drawingTools = null;
         }
-        if (!closed && !dragging && restorePosition is Point origin)
-            Position(System.Windows.Forms.Screen.FromPoint(new System.Drawing.Point((int)origin.X, (int)origin.Y)).WorkingArea, origin.X, origin.Y);
-        restorePosition = null;
-        movedDuringDrawing = false;
         drawing.SourceInitialized -= DrawingReady;
         drawing.Activated -= DrawingChanged;
         drawing.Closed -= DrawingClosed;
@@ -242,8 +246,9 @@ sealed class MainToolbar : Window
         {
             try
             {
-                if (closed || !IsVisible || !settings.ToolbarVisible || suspended != 0 || busy() || drawing?.IsVisible != true) return;
-                AvoidDrawingTools();
+                if (closed || drawing?.IsVisible != true) return;
+                PlaceDrawingTools();
+                if (!IsVisible || !settings.ToolbarVisible || suspended != 0 || busy()) return;
                 foreach (Window child in drawing.OwnedWindows)
                     if (child.Topmost && !child.ShowInTaskbar) { TrackRecovery(child); break; }
                 // HWND_TOPMOST with SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE. Never show a hidden toolbar.

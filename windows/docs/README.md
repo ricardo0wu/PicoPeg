@@ -2,9 +2,9 @@
 
 ## 开始使用 / Getting started
 
-支持 Windows 10 22H2 或 Windows 11 x64。完整解压后，以普通用户启动 ScreenMark.exe，保留所有子目录。工具条首次显示在当前工作区底部居中。拖动左端手柄可保存位置。已存位置挡住桌面绘制工具时，主栏在绘制期间临时移开。关闭绘制后恢复原位，期间手动拖动则使用新位置。
+支持 Windows 10 22H2 或 Windows 11 x64。完整解压后，以普通用户启动 ScreenMark.exe，保留所有子目录。工具条首次显示在当前工作区底部居中。拖动左端手柄可保存位置。打开或关闭画布时，主工具条保持原位。如果两排工具重叠，桌面绘制工具会移到主工具条下方。
 
-Extract the entire archive and run ScreenMark.exe as a standard user on Windows 10 22H2 or Windows 11 x64. Keep all subdirectories. A new toolbar starts at the bottom center of the work area. Drag its left grip to save a position. If a saved position covers the desktop drawing tools, the bar moves temporarily. Closing drawing restores its position unless you dragged it elsewhere.
+Extract the entire archive and run ScreenMark.exe as a standard user on Windows 10 22H2 or Windows 11 x64. Keep all subdirectories. A new toolbar starts at the bottom center of the work area. Drag its left grip to save a position. Opening and closing the canvas keeps the toolbar in place. If the desktop drawing tools would overlap it, they appear below it.
 
 - 区域截图用浮条、托盘“区域截图”或默认 Ctrl+Alt+2。拖动框选，单击或右键选窗口，Esc 取消。托盘“全桌面截图”会立即截取整个虚拟桌面。
 - Use the toolbar, the tray’s Region capture command or the default Ctrl+Alt+2. Drag a region, click or right-click a window, or press Escape to cancel. Capture entire desktop immediately captures all screens.

@@ -151,12 +151,22 @@ internal static class WindowsChecks
             image.CopyPixels(new Int32Rect(0, 0, 1, 1), pixel, 4, 0);
             if (pixel[3] != 0) throw new Exception("desktop hit surface leaked into the document");
             var text = Find<TextBox>(drawing).Single();
+            var hint = Find<TextBlock>(drawing).Single(label => label.Text == "Type text…");
+            if (hint.IsVisible) throw new Exception("hint visible before editing");
+            text.FontSize = 72;
             text.Visibility = Visibility.Visible;
+            drawing.UpdateLayout();
+            if (!hint.IsVisible || hint.IsHitTestVisible || hint.FontSize != 14 || text.FontSize != 72 || text.Text.Length != 0)
+                throw new Exception("placeholder must be small, non-interactive and independent of the annotation");
+            text.Text = "test";
+            if (hint.IsVisible) throw new Exception("placeholder covers input");
+            text.Clear();
+            if (!hint.IsVisible) throw new Exception("placeholder missing after clearing input");
             text.Text = "first\nsecond";
             var enter = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(drawing), 0, Key.Enter)
                 { RoutedEvent = Keyboard.PreviewKeyDownEvent };
             text.RaiseEvent(enter);
-            if (!enter.Handled || text.IsVisible || drawing.TestDocument.Marks.Single().Text != "first\nsecond")
+            if (!enter.Handled || text.IsVisible || hint.IsVisible || drawing.TestDocument.Marks.Single().Text != "first\nsecond")
                 throw new Exception("Enter must commit the complete text before TextBox inserts another newline");
             studio.Toggle("draw");
         });

@@ -214,6 +214,8 @@
 "banner.barcode_detected" = "条码：%@ — 已复制到剪贴板";
 "banner.barcode_none" = "该区域内未识别到条码";
 "toolbar.whiteboard_page" = "第 %d / %d 页";
+"toolbar.whiteboard_previous" = "上一页";
+"toolbar.whiteboard_next" = "下一页";
 "pin.menu.save_png" = "保存为 PNG 文件…（⌘S）";
 "pin.menu.reset_scale" = "还原 100% 原始尺寸（⌘0）";
 "pin.menu.opacity_100" = "不透明度：100%";

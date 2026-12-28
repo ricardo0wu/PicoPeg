@@ -390,6 +390,50 @@ struct ScreenMarkAppTests {
         return (controller, hotKeys, capture, permissions, defaults, suiteName)
     }
 
+    @Test("Whiteboard controls never move the floating toolbar, including after a drag")
+    func whiteboardKeepsFloatingToolbarInPlace() throws {
+        let (controller, _, _, _, defaults, suiteName) = makeIsolatedController()
+        let panel = FloatingToolbarPanel(controller: controller)
+        panel.alphaValue = 0
+        defer {
+            panel.orderOut(nil)
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+        let screen = try #require(NSScreen.main)
+        let otherScreen = NSScreen.screens.first { $0 != screen } ?? screen
+        controller.toggleAnnotation(showControls: true)
+        panel.setVisible(true, on: screen)
+        let initial = panel.frame
+        let content = try #require(panel.contentView)
+        let mainWidth = content.fittingSize.width
+        controller.toggleWhiteboard()
+        panel.setVisible(true, on: otherScreen)
+        content.layoutSubtreeIfNeeded()
+        #expect(content.fittingSize.width == mainWidth)
+        #expect(panel.frame == initial)
+
+        controller.state.whiteboardPages = WhiteboardPageStack(
+            pages: Array(repeating: AnnotationDocument(), count: 100), currentIndex: 98
+        )
+        content.layoutSubtreeIfNeeded()
+        #expect(content.fittingSize.width == mainWidth)
+        panel.setVisible(false, on: nil)
+        panel.setVisible(true, on: otherScreen)
+        #expect(panel.frame == initial)
+
+        panel.hasUserPositioned = true
+        panel.setFrameOrigin(NSPoint(x: screen.visibleFrame.minX, y: screen.visibleFrame.midY))
+        let dragged = panel.frame
+        for _ in 0..<4 {
+            controller.toggleWhiteboard()
+            panel.setVisible(true, on: otherScreen)
+            #expect(panel.frame == dragged)
+        }
+        panel.setVisible(false, on: nil)
+        panel.setVisible(true, on: otherScreen)
+        #expect(panel.frame == dragged)
+    }
+
     @Test("AppController diffs settings updates cleanly without spurious hotkey re-registration or LaunchAtLogin calls")
     func settingsDiffingAndDebouncedFlush() {
         let (controller, hotKeys, _, permissions, defaults, suiteName) = makeIsolatedController()

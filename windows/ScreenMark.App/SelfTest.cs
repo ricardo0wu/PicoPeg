@@ -49,19 +49,30 @@ static class SelfTest {
      var bar = new MainToolbar(saved, commands, _=>false, ()=>false, ()=>throw new InvalidOperationException("Unexpected save"));
      var tools = new WrapPanel { Height = 120, VerticalAlignment = VerticalAlignment.Top };
      var canvas = new Window { WindowStyle=WindowStyle.None, Topmost=true, ShowActivated=false, ShowInTaskbar=false,
-         Width=360, Height=200, Left=0, Top=0, Content=new Grid { Children={tools} } };
+         Width=360, Height=360, Left=0, Top=0, Content=new Grid { Children={tools} } };
      try
      {
          bar.Show(); canvas.Show();
          await bar.Dispatcher.InvokeAsync(()=>{}, DispatcherPriority.ContextIdle);
          var original = ScreenRect(bar);
-         if (!original.IntersectsWith(ScreenRect(tools))) throw new InvalidOperationException("Invalid toolbar overlap fixture");
+         var initialTools = ScreenRect(tools);
+         if (!original.IntersectsWith(initialTools)) throw new InvalidOperationException("Invalid toolbar overlap fixture");
          bar.TrackDrawing(canvas);
-         await bar.Dispatcher.InvokeAsync(()=>CheckBottom(bar), DispatcherPriority.ContextIdle);
-         if (ScreenRect(tools).IntersectsWith(ScreenRect(bar)) || saved.ToolbarX!=80 || saved.ToolbarY!=80)
-             throw new InvalidOperationException("Toolbar displacement changed settings or covered the tools");
+         for (int i = 0; i < 3; i++)
+         {
+             await bar.Dispatcher.InvokeAsync(()=>{}, DispatcherPriority.ContextIdle);
+             if (ScreenRect(bar) != original || saved.ToolbarX != 80 || saved.ToolbarY != 80)
+                 throw new InvalidOperationException("Opening drawing moved the floating toolbar");
+             if (ScreenRect(tools).IntersectsWith(original) || !ScreenRect(canvas).Contains(ScreenRect(tools)))
+                 throw new InvalidOperationException("Drawing controls overlap the toolbar or leave the canvas");
+             bar.ApplyVisibility(false);
+             await bar.Dispatcher.InvokeAsync(()=>{}, DispatcherPriority.ContextIdle);
+             if (ScreenRect(tools) != initialTools) throw new InvalidOperationException("Hidden toolbar still offsets controls");
+             bar.ApplyVisibility(true);
+         }
+         await bar.Dispatcher.InvokeAsync(()=>{}, DispatcherPriority.ContextIdle);
          canvas.Close();
-         if (ScreenRect(bar).TopLeft != original.TopLeft) throw new InvalidOperationException("Toolbar position was not restored");
+         if (ScreenRect(bar) != original) throw new InvalidOperationException("Closing drawing moved the floating toolbar");
      }
      finally { if (canvas.IsVisible) canvas.Close(); bar.CloseForExit(); }
  }
@@ -111,7 +122,7 @@ static class SelfTest {
  var content=new Border{Background=Brushes.MidnightBlue,Width=480,Height=240,Child=new TextBlock{Text="ScreenMark Windows\n隔离渲染测试 · Isolated render test",FontSize=24,Foreground=Brushes.White,Margin=new Thickness(20)}};
  var window=new Window{Title="ScreenMark isolated self-test",Content=content,SizeToContent=SizeToContent.WidthAndHeight,ShowActivated=false,ShowInTaskbar=false,WindowStartupLocation=WindowStartupLocation.Manual,Left=20,Top=20};
  window.ContentRendered+=async(_,_)=>{try{var image=new RenderTargetBitmap(480,240,96,96,PixelFormats.Pbgra32);image.Render(content);var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(image));using(var file=File.Create(Path.Combine(directory,"own-window.png")))png.Save(file);report.AppendLine("PASS WPF window ContentRendered and own visual PNG (no desktop capture)");
- await CheckToolbarPlacement();report.AppendLine("PASS toolbar bottom center, temporary avoidance and saved position restore");
+ await CheckToolbarPlacement();report.AppendLine("PASS fixed floating toolbar and unobstructed drawing controls across visibility changes");
  await CheckDrawingToolbar();report.AppendLine("PASS toolbar Ctrl+F10, topmost drawing order and suspension");
  var store=new ScreenMark.Core.Store(Path.Combine(directory,"shelf-data"));var own=Path.Combine(store.RootPath,"test.png");File.Copy(Path.Combine(directory,"own-window.png"),own,true);store.Add(own);
  if(OutputFiles.SaveSelected(image,()=>null))throw new InvalidOperationException("Cancelled save must not succeed");
