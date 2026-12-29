@@ -170,6 +170,80 @@ internal static class WindowsChecks
                 throw new Exception("Enter must commit the complete text before TextBox inserts another newline");
             studio.Toggle("draw");
         });
+        CheckCase("text shortcuts return from the toolbar to an open annotation only", () =>
+        {
+            var board = new EditorWindow(source, (_, _) => { }, false, () => new Preferences(), whiteboard: true, testMode: true);
+            board.Show();
+            board.UpdateLayout();
+            var input = Find<TextBox>(board).Single(box => box.AcceptsReturn);
+            var size = Find<TextBox>(board).Single(box => !box.AcceptsReturn);
+            var gradient = Find<Button>(board).Single(b => Equals(b.Content, "Gradient"));
+            var commands = new Dictionary<Key, RoutedUICommand>
+            {
+                [Key.A] = ApplicationCommands.SelectAll, [Key.X] = ApplicationCommands.Cut,
+                [Key.C] = ApplicationCommands.Copy, [Key.V] = ApplicationCommands.Paste,
+                [Key.Z] = ApplicationCommands.Undo, [Key.Y] = ApplicationCommands.Redo
+            };
+            foreach (var (key, command) in commands)
+            {
+                if (!command.InputGestures.OfType<KeyGesture>().Any(g => g.Key == key && g.Modifiers == ModifierKeys.Control))
+                    throw new Exception($"missing Ctrl+{key} gesture");
+                if (command.CanExecute(null, gradient)) throw new Exception($"inactive editor accepted Ctrl+{key}");
+            }
+
+            // Exercise command routing without touching the system clipboard.
+            string? clipboard = null;
+            CommandManager.AddPreviewExecutedHandler(input, (_, e) =>
+            {
+                if (e.Command == ApplicationCommands.Copy) clipboard = input.SelectedText;
+                else if (e.Command == ApplicationCommands.Cut) { clipboard = input.SelectedText; input.SelectedText = ""; }
+                else if (e.Command == ApplicationCommands.Paste) input.SelectedText = clipboard!;
+                else return;
+                e.Handled = true;
+            });
+            Find<Button>(board).Single(b => Equals(b.ToolTip, "Text (T)")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var surface = Find<Canvas>(board).Single(c => c.Children.OfType<Image>().Any());
+            void StartText()
+            {
+                surface.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left)
+                    { RoutedEvent = UIElement.MouseLeftButtonDownEvent });
+                board.UpdateLayout();
+                if (!input.IsKeyboardFocusWithin || input.Text.Length != 0) throw new Exception("no fresh text annotation");
+                if (input.CanUndo || input.CanRedo) throw new Exception("previous annotation leaked into the new text history");
+            }
+            StartText();
+            input.SelectedText = "ABC";
+            void FromToolbar(Key key)
+            {
+                if (!gradient.Focus()) throw new Exception("cannot move keyboard focus to the toolbar");
+                if (!commands[key].CanExecute(null, gradient)) throw new Exception($"toolbar lost Ctrl+{key}");
+                commands[key].Execute(null, gradient);
+                if (!input.IsKeyboardFocusWithin) throw new Exception($"Ctrl+{key} did not restore keyboard focus");
+            }
+            FromToolbar(Key.A);
+            FromToolbar(Key.C);
+            if (clipboard != "ABC" || input.Text != "ABC") throw new Exception("select all or copy failed");
+            input.Select(1, 1);
+            clipboard = "中文\r\n🙂";
+            FromToolbar(Key.V);
+            if (input.Text != "A中文\r\n🙂C") throw new Exception("paste did not replace the selected text");
+            FromToolbar(Key.Z);
+            if (input.Text != "ABC") throw new Exception("undo did not restore the selected text");
+            FromToolbar(Key.Y);
+            if (input.Text != "A中文\r\n🙂C") throw new Exception("redo did not restore the paste");
+            input.Select(1, clipboard.Length);
+            FromToolbar(Key.X);
+            if (clipboard != "中文\r\n🙂" || input.Text != "AC") throw new Exception("cut missed the selection");
+
+            size.IsReadOnly = true;
+            size.Focus();
+            if (ApplicationCommands.Paste.CanExecute(null, size)) throw new Exception("paste overrode the other text field");
+            input.Focus();
+            input.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(board), 0, Key.Escape)
+                { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+            StartText();
+            if (board.TestDocument.Marks.Length != 0) throw new Exception("cancelled text was committed");
+        });
         CheckCase("presentation commands", () =>
         {
             if (studio.TryExecutePresentationCommand("sizeUp")) throw new Exception("size consumed without effect");

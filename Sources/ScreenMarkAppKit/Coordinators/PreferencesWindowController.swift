@@ -3,6 +3,12 @@ import Foundation
 import ScreenMarkCore
 import SwiftUI
 
+private final class PreferencesWindow: NSWindow {
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        TextEditingShortcuts.perform(event, in: firstResponder) || super.performKeyEquivalent(with: event)
+    }
+}
+
 /// Owns the Preferences `NSWindow` lifecycle and key-window state notifications.
 @MainActor
 public final class PreferencesWindowController {
@@ -36,7 +42,7 @@ public final class PreferencesWindowController {
     ) {
         if window == nil {
             let hosting = NSHostingController(rootView: PreferencesView(controller: controller))
-            let win = NSWindow(contentViewController: hosting)
+            let win = PreferencesWindow(contentViewController: hosting)
             win.title = L10n.string("preferences.window.title")
             win.styleMask = [.titled, .closable, .miniaturizable]
             win.setContentSize(NSSize(width: 700, height: 675))

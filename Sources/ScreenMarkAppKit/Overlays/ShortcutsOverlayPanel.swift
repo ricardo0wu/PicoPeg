@@ -59,6 +59,7 @@ struct ShortcutsCheatsheetView: View {
             ("F / H / L / A", L10n.string("shortcuts.row.draw_tools.desc")),
             ("R / C / M / T / E", L10n.string("shortcuts.row.shape_tools.desc")),
             (L10n.string("shortcuts.row.text_edit.keys"), L10n.string("shortcuts.row.text_edit.desc")),
+            ("⌘A / ⌘X / ⌘C / ⌘V", L10n.string("shortcuts.row.text_clipboard.desc")),
             (L10n.string("shortcuts.row.delete_selected.keys"), L10n.string("shortcuts.row.delete_selected.desc")),
             (L10n.string("shortcuts.row.modifiers_shape.keys"), L10n.string("shortcuts.row.modifiers_shape.desc")),
             (L10n.string("shortcuts.row.modifier_control.keys"), L10n.string("shortcuts.row.modifier_control.desc")),

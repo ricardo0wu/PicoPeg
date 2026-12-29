@@ -609,11 +609,7 @@ private struct ShortcutKeyCaptureRepresentable: NSViewRepresentable {
                 onCancel?()
                 return
             }
-            var mods: ModifierFlagsModel = []
-            if event.modifierFlags.contains(.control) { mods.insert(.control) }
-            if event.modifierFlags.contains(.option)  { mods.insert(.option) }
-            if event.modifierFlags.contains(.shift)   { mods.insert(.shift) }
-            if event.modifierFlags.contains(.command) { mods.insert(.command) }
+            let mods = event.modifierFlags.shortcutModifiers
             let code = UInt32(event.keyCode)
             guard !mods.isEmpty || KeyCombo.isFunctionKeyCode(code) else { return }
             isRecordingActive = false

@@ -6,6 +6,8 @@
 
 Extract the entire archive and run ScreenMark.exe as a standard user on Windows 10 22H2 or Windows 11 x64. Keep all subdirectories. A new toolbar starts at the bottom center of the work area. Drag its left grip to save a position. Opening and closing the canvas keeps the toolbar in place. If the desktop drawing tools would overlap it, they appear below it.
 
+- 选择文字工具（`T`）后点击画布，按 `Ctrl+A` 全选、`Ctrl+X` 剪切、`Ctrl+C` 复制、`Ctrl+V` 粘贴。粘贴会替换选中内容并保留换行。`Ctrl+Z` 撤销，`Ctrl+Y` 或 `Ctrl+Shift+Z` 重做。调整颜色或笔宽后，这些快捷键仍作用于打开的文字框。按 `Enter` 提交，`Shift+Enter` 换行。
+- Select Text (`T`) and click the canvas. Use `Ctrl+A` to select all, `Ctrl+X` to cut, `Ctrl+C` to copy and `Ctrl+V` to paste. Pasting preserves line breaks and replaces selected text. Use `Ctrl+Z` to undo and `Ctrl+Y` or `Ctrl+Shift+Z` to redo. These shortcuts still work on the open annotation after you change a color or stroke width. Press `Enter` to finish or `Shift+Enter` for a new line.
 - 区域截图用浮条、托盘“区域截图”或默认 Ctrl+Alt+2。拖动框选，单击或右键选窗口，Esc 取消。托盘“全桌面截图”会立即截取整个虚拟桌面。
 - Use the toolbar, the tray’s Region capture command or the default Ctrl+Alt+2. Drag a region, click or right-click a window, or press Escape to cancel. Capture entire desktop immediately captures all screens.
 - 结果窗点“贴图”或“挂架”。贴图双击编辑，点“应用”更新原贴图，点“悬挂”输出到晾衣架。贴图盖住编辑按钮时先拖开贴图。关闭内容窗口后可从浮条或托盘继续操作，完全退出请用托盘“退出”。

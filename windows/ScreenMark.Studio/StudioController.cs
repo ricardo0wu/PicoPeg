@@ -108,7 +108,7 @@ public sealed class StudioController : IDisposable
                     Margin = new Thickness(24),
                     FontSize = 18,
                     TextWrapping = TextWrapping.Wrap,
-                    Text = T("V Select · F Pen · H Highlight\nL Line · A Arrow · R Rectangle · C Ellipse\nM Mosaic · B Blur · N Number · T Text · E Erase\nDrag selection to move; Shift+drag to resize\nDelete removes selection · Ctrl+Z/Y undo/redo\nEnter commits text · Shift+Enter newline\nEscape closes the focused editor or top effect", "V 选择 · F 画笔 · H 荧光笔\nL 直线 · A 箭头 · R 矩形 · C 椭圆\nM 马赛克 · B 模糊 · N 编号 · T 文字 · E 橡皮\n拖动选择以移动；Shift+拖动缩放\nDelete 删除 · Ctrl+Z/Y 撤销重做\nEnter 提交文字 · Shift+Enter 换行\nEsc 关闭当前编辑器或顶层效果")
+                    Text = T("V Select · F Pen · H Highlight\nL Line · A Arrow · R Rectangle · C Ellipse\nM Mosaic · B Blur · N Number · T Text · E Erase\nDrag selection to move; Shift+drag to resize\nDelete removes selection · Ctrl+Z/Y undo/redo\nCtrl+A/X/C/V select all, cut, copy or paste text\nEnter commits text · Shift+Enter newline\nEscape closes the focused editor or top effect", "V 选择 · F 画笔 · H 荧光笔\nL 直线 · A 箭头 · R 矩形 · C 椭圆\nM 马赛克 · B 模糊 · N 编号 · T 文字 · E 橡皮\n拖动选择以移动；Shift+拖动缩放\nDelete 删除 · Ctrl+Z/Y 撤销重做\nCtrl+A/X/C/V 全选、剪切、复制、粘贴文字\nEnter 提交文字 · Shift+Enter 换行\nEsc 关闭当前编辑器或顶层效果")
                 }
             };
             w.PreviewKeyDown += (_, e) =>

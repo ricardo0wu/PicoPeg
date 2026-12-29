@@ -255,6 +255,7 @@
 "shortcuts.row.shape_tools.desc" = "矩形 / 圆形 / 马赛克(Option矩形块) / 文字 / 橡皮擦";
 "shortcuts.row.text_edit.keys" = "点击 / 拖拽文字";
 "shortcuts.row.text_edit.desc" = "单击原地改字 · Shift+Enter 换行 · 方向键微调";
+"shortcuts.row.text_clipboard.desc" = "文字全选 / 剪切 / 复制 / 粘贴（也可用 Ctrl）";
 "shortcuts.row.delete_selected.keys" = "选中框右上角 ×";
 "shortcuts.row.delete_selected.desc" = "一键删除当前选中的单个图形或文字";
 "shortcuts.row.modifiers_shape.keys" = "按住 Shift / Option";

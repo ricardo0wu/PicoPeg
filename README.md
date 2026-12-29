@@ -1,15 +1,16 @@
 # ScreenMark
 
 [![Platform](https://img.shields.io/badge/platform-macOS%2014%2B-007AFF.svg)](https://www.apple.com/macos/)
+[![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D4.svg)](windows/docs/README.md)
 [![Swift](https://img.shields.io/badge/Swift-6.0-F05138.svg)](https://swift.org)
 [![Language](https://img.shields.io/badge/UI-English%20%7C%20%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-38B6FF.svg)](README.zh-CN.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 **English** | [简体中文](README.zh-CN.md)
 
-A native macOS screen annotation, cursor spotlight, region screen recording, screenshot clothesline, and pinned screenshot app built with **Swift 6, AppKit, CoreGraphics, SwiftUI, and ScreenCaptureKit**. Lightweight and resident in the menu bar (`LSUIElement`), with full **English & Simplified Chinese** UI support, designed for live demos, screen recordings, code reviews, and everyday screenshot markup.
+ScreenMark lets you annotate the screen, pin screenshots, and record a region on macOS and [Windows](windows/docs/README.md). Both versions support **English and Simplified Chinese**. This guide covers the macOS menu bar app, built with **Swift 6, AppKit, CoreGraphics, SwiftUI, and ScreenCaptureKit**.
 
-**Latest release [v1.2.3](https://github.com/ricardo0wu/ScreenMark/releases/tag/v1.2.3)** — The clothesline spans half the current display and sways gently every 5–6 seconds. The toolbar stays in place when you switch between drawing and the whiteboard.
+**[v1.2.4](https://github.com/ricardo0wu/ScreenMark/releases/tag/v1.2.4) · Text editing shortcuts**  Select all, cut, copy, paste, undo and redo text on macOS and Windows. Undo stays within the active text annotation.
 
 ![ScreenMark screen annotation with floating capsule toolbar, arrows, frosted multiline text, and Esc click-through](docs/images/en/hero-annotation.png)
 
@@ -113,6 +114,8 @@ Each press of `Esc` dismisses one layer, in order from the shortcuts guide to th
 | `[` / `]` | Decrease / Increase stroke width and text font size |
 | `S` / `X` (or `⌘S`) | Full-screen copy capture / Adjustable region capture |
 | `W` / `/` | Toggle whiteboard / Open usage guide & shortcuts cheatsheet |
+| `⌘A` / `⌘X` / `⌘C` / `⌘V` | Select all / cut / copy / paste text. Ctrl also works in place of ⌘. |
+| `⌘Z` / `⌘⇧Z` | Undo / redo text edits. `Ctrl+Z` / `Ctrl+Y` also work. |
 | `⌘Z` / `⌘⇧Z` / `⌫` | Undo / Redo / Delete selection or clear canvas |
 
 ---
@@ -121,7 +124,9 @@ Each press of `Esc` dismisses one layer, in order from the shortcuts guide to th
 
 ### Option 1: Download Prebuilt Release (Recommended)
 
-Download the [**DMG**](https://github.com/ricardo0wu/ScreenMark/releases/download/v1.2.3/ScreenMark-v1.2.3-macOS-arm64.dmg) or [**ZIP**](https://github.com/ricardo0wu/ScreenMark/releases/download/v1.2.3/ScreenMark-v1.2.3-macOS-arm64.zip) for [v1.2.3](https://github.com/ricardo0wu/ScreenMark/releases/tag/v1.2.3) on Apple silicon. Intel Mac users can build from source.
+**Windows 10 22H2 / 11 x64** · Download the [**installer**](https://github.com/ricardo0wu/ScreenMark/releases/download/v1.2.4/ScreenMark-v1.2.4-Windows-x64-Setup.exe) or [**portable ZIP**](https://github.com/ricardo0wu/ScreenMark/releases/download/v1.2.4/ScreenMark-v1.2.4-Windows-x64.zip). Quit the previous version from the system tray first. For the portable version, extract the entire archive and run `ScreenMark.exe`. [Windows guide](windows/docs/README.md) · [SHA-256 checksums](https://github.com/ricardo0wu/ScreenMark/releases/download/v1.2.4/SHA256SUMS.txt)
+
+Download the [**DMG**](https://github.com/ricardo0wu/ScreenMark/releases/download/v1.2.4/ScreenMark-v1.2.4-macOS-arm64.dmg) or [**ZIP**](https://github.com/ricardo0wu/ScreenMark/releases/download/v1.2.4/ScreenMark-v1.2.4-macOS-arm64.zip) for [v1.2.4](https://github.com/ricardo0wu/ScreenMark/releases/tag/v1.2.4) on Apple silicon. Intel Mac users can build from source.
 
 1. Open the DMG or unzip the ZIP, then drag `ScreenMark.app` into `/Applications`.
 2. Because the prebuilt bundle uses local ad-hoc signing (not notarized with an Apple Developer ID), if macOS warns that the developer cannot be verified or the app is damaged on first launch, remove the quarantine attribute once in Terminal:

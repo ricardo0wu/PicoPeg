@@ -92,6 +92,10 @@ private final class OCRResultNSPanel: NSPanel {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
 
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        TextEditingShortcuts.perform(event, in: firstResponder) || super.performKeyEquivalent(with: event)
+    }
+
     override func cancelOperation(_ sender: Any?) {
         onEscape?()
     }

@@ -1,15 +1,16 @@
 # ScreenMark
 
 [![Platform](https://img.shields.io/badge/platform-macOS%2014%2B-007AFF.svg)](https://www.apple.com/macos/)
+[![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D4.svg)](windows/docs/README.md)
 [![Swift](https://img.shields.io/badge/Swift-6.0-F05138.svg)](https://swift.org)
 [![Language](https://img.shields.io/badge/UI-English%20%7C%20%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-38B6FF.svg)](README.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 [English](README.md) | **简体中文**
 
-原生 macOS 屏幕标注、区域录屏、截图晾衣架、演示聚光灯与悬浮贴图工具，基于 **Swift 6、AppKit、CoreGraphics、SwiftUI 与 ScreenCaptureKit** 构建，轻量常驻菜单栏（`LSUIElement`），原生支持**简体中文 / English 双语界面**，专为屏幕演示、教学录制、代码评审与日常截图标注打造。
+ScreenMark 支持在 macOS 和 [Windows](windows/docs/README.md) 上标注屏幕、悬浮贴图和区域录屏，两个版本均提供**简体中文和英文界面**。下文主要介绍常驻菜单栏的 macOS 版，基于 **Swift 6、AppKit、CoreGraphics、SwiftUI 与 ScreenCaptureKit** 构建。
 
-**最新版本 [v1.2.3](https://github.com/ricardo0wu/ScreenMark/releases/tag/v1.2.3)** 晾衣绳始终占所在屏幕宽度的一半，每隔约 5～6 秒随微风轻摆。切换桌面标注与白板时，工具栏保持原位。
+**[v1.2.4](https://github.com/ricardo0wu/ScreenMark/releases/tag/v1.2.4) · 文字编辑快捷键**  在 Mac 和 Windows 上标注文字时，可以直接全选、剪切、复制、粘贴、撤销和重做。文字框打开时，撤销只影响正在编辑的文字。
 
 ![ScreenMark 屏幕标注与悬浮胶囊工具条、箭头、毛玻璃多行文字及 Esc 交互穿透演示](docs/images/zh/hero-annotation.png)
 
@@ -113,6 +114,8 @@
 | `[` / `]` | 减小 / 增大线条粗细与文字字号 |
 | `S` / `X`（或 `⌘S`） | 全屏复制截图 / 可微调框选截图 |
 | `W` / `/` | 切换白板 / 打开使用指南与快捷键速查 |
+| `⌘A` / `⌘X` / `⌘C` / `⌘V` | 全选 / 剪切 / 复制 / 粘贴文字，也可用 Ctrl 代替 ⌘ |
+| `⌘Z` / `⌘⇧Z` | 撤销 / 重做文字编辑，也可用 `Ctrl+Z` / `Ctrl+Y` |
 | `⌘Z` / `⌘⇧Z` / `⌫` | 撤销 / 重做 / 删除选中项或清空画布 |
 
 ---
@@ -121,7 +124,9 @@
 
 ### 方式一：下载安装包（推荐）
 
-Apple 芯片 Mac 可下载 [v1.2.3](https://github.com/ricardo0wu/ScreenMark/releases/tag/v1.2.3) 的 [**DMG 安装包**](https://github.com/ricardo0wu/ScreenMark/releases/download/v1.2.3/ScreenMark-v1.2.3-macOS-arm64.dmg) 或 [**ZIP 压缩包**](https://github.com/ricardo0wu/ScreenMark/releases/download/v1.2.3/ScreenMark-v1.2.3-macOS-arm64.zip)。Intel 设备可从源码编译。
+**Windows 10 22H2 / 11 x64** 可下载 [**安装程序**](https://github.com/ricardo0wu/ScreenMark/releases/download/v1.2.4/ScreenMark-v1.2.4-Windows-x64-Setup.exe) 或 [**免安装 ZIP**](https://github.com/ricardo0wu/ScreenMark/releases/download/v1.2.4/ScreenMark-v1.2.4-Windows-x64.zip)。先从系统托盘退出旧版。使用免安装版时，请完整解压后运行 `ScreenMark.exe`。[Windows 使用说明](windows/docs/README.md) · [SHA-256 校验值](https://github.com/ricardo0wu/ScreenMark/releases/download/v1.2.4/SHA256SUMS.txt)
+
+Apple 芯片 Mac 可下载 [v1.2.4](https://github.com/ricardo0wu/ScreenMark/releases/tag/v1.2.4) 的 [**DMG 安装包**](https://github.com/ricardo0wu/ScreenMark/releases/download/v1.2.4/ScreenMark-v1.2.4-macOS-arm64.dmg) 或 [**ZIP 压缩包**](https://github.com/ricardo0wu/ScreenMark/releases/download/v1.2.4/ScreenMark-v1.2.4-macOS-arm64.zip)。Intel 设备可从源码编译。
 
 1. 打开 DMG 或解压 ZIP，将 `ScreenMark.app` 拖入 `/Applications`（应用程序）文件夹。
 2. 由于安装包采用本地 Ad-hoc 签名（无 Apple Developer ID 公证），首次打开若提示「无法验证开发者」或「已损坏」，请在终端执行一次以下命令解除隔离属性后即可正常打开：

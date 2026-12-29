@@ -287,6 +287,21 @@ internal sealed class EditorWindow : Window
         surface.MouseLeftButtonDown += Down;
         surface.MouseMove += Move;
         surface.MouseLeftButtonUp += Up;
+        // Changing a style can leave keyboard focus on the toolbar while the annotation stays open.
+        foreach (var command in new[] { ApplicationCommands.SelectAll, ApplicationCommands.Cut, ApplicationCommands.Copy,
+                                        ApplicationCommands.Paste, ApplicationCommands.Undo, ApplicationCommands.Redo })
+        {
+            bar.CommandBindings.Add(new CommandBinding(command, (_, _) =>
+            {
+                text.Focus();
+                command.Execute(null, text);
+            }, (_, e) => e.CanExecute = text.IsVisible && e.OriginalSource is not System.Windows.Controls.Primitives.TextBoxBase));
+        }
+        foreach (var target in new UIElement[] { text, bar })
+        {
+            target.InputBindings.Add(new KeyBinding(ApplicationCommands.Redo, Key.Z, ModifierKeys.Control | ModifierKeys.Shift));
+            target.InputBindings.Add(new KeyBinding(ApplicationCommands.Paste, Key.V, ModifierKeys.Control | ModifierKeys.Shift));
+        }
         text.PreviewKeyDown += (_, e) =>
         {
             if (e.Key == Key.Escape)
@@ -303,6 +318,7 @@ internal sealed class EditorWindow : Window
         PreviewKeyDown += (_, e) =>
         {
             if (Keyboard.FocusedElement is System.Windows.Controls.Primitives.TextBoxBase) return;
+            if (text.IsVisible && Keyboard.Modifiers.HasFlag(ModifierKeys.Control)) return;
             if (e.Key == Key.Escape)
             {
                 Finish("cancel");
@@ -438,6 +454,8 @@ internal sealed class EditorWindow : Window
         }
         if (tool == "T")
         {
+            // The same TextBox is reused. Loading an annotation starts a new undo history.
+            text.IsUndoEnabled = false;
             if (selected >= 0 && history.Current.Marks[selected].Tool == "T")
             {
                 var mark = history.Current.Marks[selected];
@@ -449,6 +467,7 @@ internal sealed class EditorWindow : Window
                 selected = -1;
                 text.Text = "";
             }
+            text.IsUndoEnabled = true;
             Canvas.SetLeft(textLayer, start.X);
             Canvas.SetTop(textLayer, start.Y);
             text.FontSize = preferences().TextFontSize; text.Foreground = DocumentRenderer.Brush(color);

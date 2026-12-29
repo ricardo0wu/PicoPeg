@@ -237,24 +237,25 @@
 "shortcuts.workflow_header" = "Annotate → Capture → Pin → Hang on Clothesline";
 "shortcuts.workflow.step1.title" = "1. Annotate";
 "shortcuts.workflow.step1.keys" = "⌃A";
-"shortcuts.workflow.step1.desc" = "Use V to select and move marks. Esc closes this guide, the magnifier, spotlight, then cursor highlight, one at a time. After that, Esc toggles click-through.";
+"shortcuts.workflow.step1.desc" = "Use V to move marks. Esc closes the guide and effects one by one, then toggles click-through.";
 "shortcuts.workflow.step2.title" = "2. Capture";
 "shortcuts.workflow.step2.keys" = "X / ⌘S / ⌃⇧X";
-"shortcuts.workflow.step2.desc" = "Drag a region and refine edges with handles; use the bottom bar to annotate, mosaic, run offline OCR, save PNG, 📌 pin in place, or click ✓ (Return / double-click) to copy.";
+"shortcuts.workflow.step2.desc" = "Drag to select and adjust the edges. Use the toolbar to annotate, pixelate, read text, save a PNG or pin the image. Click ✓, press Return or double-click to copy.";
 "shortcuts.workflow.step3.title" = "3. Pin";
 "shortcuts.workflow.step3.keys" = "Toolbar 📌";
-"shortcuts.workflow.step3.desc" = "Drag a pin to move it, scroll to zoom, or double-click to re-annotate. Esc closes the focused pin. Press ⌃⇧R to restore it.";
+"shortcuts.workflow.step3.desc" = "Drag to move, scroll to zoom or double-click to edit. Esc closes the pin. ⌃⇧R reopens it.";
 "shortcuts.workflow.step4.title" = "4. Organize";
 "shortcuts.workflow.step4.keys" = "Right-click · Drag";
-"shortcuts.workflow.step4.desc" = "Right-click a pin and choose Hang on Clothesline. Drag thumbnails left or right to reorder, or drag them to other apps to copy files.";
+"shortcuts.workflow.step4.desc" = "Choose Hang on Clothesline. Drag to reorder or drop into another app to copy.";
 "shortcuts.global_section" = "Global Shortcuts (Customizable in Preferences)";
 "shortcuts.annotation_section" = "In-Annotation Mode Shortcuts";
 "shortcuts.row.select.keys" = "V · Hold Space";
-"shortcuts.row.select.desc" = "Select and drag any text or stroke (prefers newer overlaps)";
+"shortcuts.row.select.desc" = "Move text or strokes, topmost first";
 "shortcuts.row.draw_tools.desc" = "Freehand Pen / Highlighter / Line / Arrow";
 "shortcuts.row.shape_tools.desc" = "Rectangle / Circle / Mosaic (Option for block) / Text / Eraser";
 "shortcuts.row.text_edit.keys" = "Click / Drag Text";
-"shortcuts.row.text_edit.desc" = "Click to edit in place · Shift+Enter newline · Arrow keys nudge";
+"shortcuts.row.text_edit.desc" = "Click to edit · ⇧Enter for a new line · Arrows to nudge";
+"shortcuts.row.text_clipboard.desc" = "Select all / Cut / Copy / Paste (or use Ctrl)";
 "shortcuts.row.delete_selected.keys" = "Top-Right ×";
 "shortcuts.row.delete_selected.desc" = "Delete the currently selected shape or text";
 "shortcuts.row.modifiers_shape.keys" = "Hold Shift / Option";
@@ -267,7 +268,7 @@
 "shortcuts.row.screenshots.keys" = "S / X (⌘S)";
 "shortcuts.row.screenshots.desc" = "Copy full screen / Adjustable region capture";
 "shortcuts.row.pass_through.keys" = "Esc · Hold Fn";
-"shortcuts.row.pass_through.desc" = "Toggle Click-Through / Drawing · Hold Fn temporarily";
+"shortcuts.row.pass_through.desc" = "Toggle click-through · Hold Fn for temporary use";
 "shortcuts.row.history.desc" = "Undo / Redo / Delete selection or clear canvas";
 
 /* Preferences */

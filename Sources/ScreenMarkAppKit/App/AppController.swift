@@ -206,6 +206,10 @@ public final class AppController: ObservableObject, AnnotationCanvasDelegate {
     // MARK: - Global Actions
 
     public func handleGlobalAction(_ action: GlobalHotKeyAction) {
+        // Carbon can consume an editing key (by default Ctrl+A and Ctrl+Z) before AppKit sees it.
+        if createPanels, TextEditingShortcuts.perform(settings.shortcut(for: action), in: NSApp.keyWindow?.firstResponder) {
+            return
+        }
         switch action {
         case .toggleAnnotate: toggleAnnotation(showControls: settings.showFloatingToolbarByDefault)
         case .toggleAnnotateWithoutControls: toggleAnnotation(showControls: false)

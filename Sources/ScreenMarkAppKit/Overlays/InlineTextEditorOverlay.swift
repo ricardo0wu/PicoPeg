@@ -2,8 +2,13 @@ import AppKit
 import Foundation
 import ScreenMarkCore
 
-/// Shared Apple-style frosted-glass multiline inline text editor used by both
-/// `AnnotationCanvasView` and `RegionCaptureView`.
+private final class AnnotationTextField: NSTextField {
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        TextEditingShortcuts.perform(event, in: currentEditor()) || super.performKeyEquivalent(with: event)
+    }
+}
+
+/// Shared multiline inline text editor for desktop, region and pinned annotations.
 /// Handles adaptive light/dark glass vibrancy, auto-growing multiline sizing,
 /// CJK IME `hasMarkedText()` protection, and live font/color updates.
 @MainActor
@@ -95,7 +100,7 @@ public final class InlineTextEditorOverlay: NSObject, NSTextFieldDelegate {
             ? NSColor.black.withAlphaComponent(0.14)
             : NSColor.white.withAlphaComponent(0.28)).cgColor
 
-        let field = NSTextField(frame: NSRect(
+        let field = AnnotationTextField(frame: NSRect(
             x: padX,
             y: padY - 2,
             width: desiredSize.width - padX * 2,
