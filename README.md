@@ -12,7 +12,7 @@
 
 Annotate your screen, pin screenshots, and record a region on macOS and [Windows](windows/docs/README.md). Both versions support **English and Simplified Chinese**. This guide covers the macOS menu bar app, built with **Swift 6, AppKit, CoreGraphics, SwiftUI, and ScreenCaptureKit**.
 
-**[PicoPeg v1.2.6](https://github.com/ricardo0wu/PicoPeg/releases/tag/v1.2.6)** · [Download for Mac](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.6/PicoPeg-v1.2.6-macOS-arm64.dmg) · [Download for Windows](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.6/PicoPeg-v1.2.6-Windows-x64-Setup.exe) · [All downloads and checksums](#installation--usage)
+**[PicoPeg v1.2.7](https://github.com/ricardo0wu/PicoPeg/releases/tag/v1.2.7)** · [Download for Mac](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.7/PicoPeg-v1.2.7-macOS-arm64.dmg) · [Download for Windows](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.7/PicoPeg-v1.2.7-Windows-x64-Setup.exe) · [All downloads and checksums](#installation--usage)
 
 ![Half-width clothesline with wooden clips, four screenshots and a recording](docs/images/en/clothesline.png)
 
@@ -133,14 +133,16 @@ Each press of `Esc` dismisses one layer, in order from the shortcuts guide to th
 
 ## Installation & Usage
 
-### Option 1: Download PicoPeg v1.2.6
+### Option 1: Download PicoPeg v1.2.7
 
 | Platform | Installer | ZIP |
 | --- | --- | --- |
-| macOS 14 or later · Apple silicon | [Download DMG](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.6/PicoPeg-v1.2.6-macOS-arm64.dmg) | [Download ZIP](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.6/PicoPeg-v1.2.6-macOS-arm64.zip) |
-| Windows 10 22H2 / 11 · x64 | [Download Setup.exe](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.6/PicoPeg-v1.2.6-Windows-x64-Setup.exe) | [Portable ZIP](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.6/PicoPeg-v1.2.6-Windows-x64.zip) |
+| macOS 14 or later · Apple silicon | [Download DMG](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.7/PicoPeg-v1.2.7-macOS-arm64.dmg) | [Download ZIP](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.7/PicoPeg-v1.2.7-macOS-arm64.zip) |
+| Windows 10 22H2 / 11 · x64 | [Download Setup.exe](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.7/PicoPeg-v1.2.7-Windows-x64-Setup.exe) | [Portable ZIP](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.7/PicoPeg-v1.2.7-Windows-x64.zip) |
 
-[SHA-256 checksums](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.6/SHA256SUMS.txt) · [Release notes](https://github.com/ricardo0wu/PicoPeg/releases/tag/v1.2.6) · [Windows guide](windows/docs/README.md)
+[SHA-256 checksums](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.7/SHA256SUMS.txt) · [Release notes](https://github.com/ricardo0wu/PicoPeg/releases/tag/v1.2.7) · [Windows guide](windows/docs/README.md)
+
+**Windows v1.2.7** lets you annotate a region in place. Press Enter to copy, click the gold hanger to keep it on the clothesline, or press Esc to cancel. Double-click a pin to edit it again. [See the Windows interface](windows/docs/README.md#interface)
 
 **Upgrading from ScreenMark** · Quit the old app before opening PicoPeg. Your preferences, saved capture locations, and clothesline files stay in place. New captures and recordings use the PicoPeg name. If you launch at login, disable that option in the old app and enable it again in PicoPeg.
 

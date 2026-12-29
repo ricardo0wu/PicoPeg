@@ -13,7 +13,7 @@ BUILD_UNIVERSAL=false
 RUN_SELF_CHECK_UI=false
 SELF_CHECK_DIR=""
 APP_VERSION=""
-BUILD_NUMBER="${BUILD_NUMBER:-12}"
+BUILD_NUMBER="${BUILD_NUMBER:-13}"
 SPARKLE_FEED_URL="${SPARKLE_FEED_URL:-https://github.com/ricardo0wu/PicoPeg/releases/latest/download/appcast.xml}"
 
 if [[ -f "$ROOT_DIR/VERSION" ]]; then

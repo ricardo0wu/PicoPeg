@@ -50,6 +50,7 @@ def main():
                     item = PureWindowsPath(p.relative_to(payload))
                     print(f'    {command} "$INSTDIR\\{item}"', file=manifest)
 
+        shutil.copyfile(scripts.parent / 'ScreenMark.App/Assets/PicoPeg.ico', stage / 'PicoPeg.ico')
         shutil.copyfile(scripts / 'PicoPeg.nsi', stage / 'PicoPeg.nsi')
         flag = '/' if os.name == 'nt' else '-'
         subprocess.run([compiler, flag+'V3', flag+'DVERSION='+version,

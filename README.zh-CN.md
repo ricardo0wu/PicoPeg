@@ -12,7 +12,7 @@
 
 macOS 和 [Windows](windows/docs/README.md) 版均支持屏幕标注、悬浮贴图和区域录屏，提供简体中文和英文界面。下文主要介绍常驻菜单栏的 macOS 版，基于 **Swift 6、AppKit、CoreGraphics、SwiftUI 与 ScreenCaptureKit** 构建。
 
-**[PicoPeg v1.2.6](https://github.com/ricardo0wu/PicoPeg/releases/tag/v1.2.6)**　[Mac 安装包](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.6/PicoPeg-v1.2.6-macOS-arm64.dmg) · [Windows 安装程序](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.6/PicoPeg-v1.2.6-Windows-x64-Setup.exe) · [更多下载和校验值](#安装与运行)
+**[PicoPeg v1.2.7](https://github.com/ricardo0wu/PicoPeg/releases/tag/v1.2.7)**　[Mac 安装包](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.7/PicoPeg-v1.2.7-macOS-arm64.dmg) · [Windows 安装程序](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.7/PicoPeg-v1.2.7-Windows-x64-Setup.exe) · [更多下载和校验值](#安装与运行)
 
 ![半屏宽的晾衣绳上，木夹固定着四张截图和一段录屏](docs/images/zh/clothesline.png)
 
@@ -133,14 +133,16 @@ macOS 和 [Windows](windows/docs/README.md) 版均支持屏幕标注、悬浮贴
 
 ## 安装与运行
 
-### 方式一：下载 PicoPeg v1.2.6
+### 方式一：下载 PicoPeg v1.2.7
 
 | 平台 | 安装包 | 压缩包 |
 | --- | --- | --- |
-| macOS 14 或更新版本 · Apple 芯片 | [下载 DMG](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.6/PicoPeg-v1.2.6-macOS-arm64.dmg) | [下载 ZIP](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.6/PicoPeg-v1.2.6-macOS-arm64.zip) |
-| Windows 10 22H2 / 11 · x64 | [下载 Setup.exe](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.6/PicoPeg-v1.2.6-Windows-x64-Setup.exe) | [免安装 ZIP](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.6/PicoPeg-v1.2.6-Windows-x64.zip) |
+| macOS 14 或更新版本 · Apple 芯片 | [下载 DMG](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.7/PicoPeg-v1.2.7-macOS-arm64.dmg) | [下载 ZIP](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.7/PicoPeg-v1.2.7-macOS-arm64.zip) |
+| Windows 10 22H2 / 11 · x64 | [下载 Setup.exe](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.7/PicoPeg-v1.2.7-Windows-x64-Setup.exe) | [免安装 ZIP](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.7/PicoPeg-v1.2.7-Windows-x64.zip) |
 
-[SHA-256 校验值](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.6/SHA256SUMS.txt) · [版本说明](https://github.com/ricardo0wu/PicoPeg/releases/tag/v1.2.6) · [Windows 使用说明](windows/docs/README.md)
+[SHA-256 校验值](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.7/SHA256SUMS.txt) · [版本说明](https://github.com/ricardo0wu/PicoPeg/releases/tag/v1.2.7) · [Windows 使用说明](windows/docs/README.md)
+
+**Windows v1.2.7**　框选后即可在原位标注。点绿色对勾或按 Enter 复制，点金色衣架悬挂，Esc 取消。贴图双击可重新标注。[查看 Windows 界面](windows/docs/README.md#interface)
 
 **从 ScreenMark 升级**　先退出旧版，再打开 PicoPeg。设置、已选的保存目录和晾衣架文件会保留。新截图和录屏使用 PicoPeg 文件名。如果原来启用了登录时启动，请先在旧版关闭，再在新版启用。
 

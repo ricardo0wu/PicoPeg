@@ -8,9 +8,10 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using ScreenMark.Core;
+using ScreenMark.Studio;
 namespace ScreenMark.App;
 
-sealed class MainToolbar : Window
+sealed partial class MainToolbar : Window
 {
     [DllImport("user32.dll")] static extern bool SetWindowDisplayAffinity(nint hwnd, uint affinity);
     [DllImport("user32.dll")] static extern bool SetWindowPos(nint hwnd, nint after, int x, int y, int width, int height, uint flags);
@@ -19,7 +20,7 @@ sealed class MainToolbar : Window
     readonly Func<bool> busy;
     readonly Func<string, bool> active;
     readonly Action save;
-    readonly WrapPanel row = new() { Orientation = Orientation.Horizontal, Margin = new Thickness(6) };
+    readonly WrapPanel row = new() { Orientation = Orientation.Horizontal };
     readonly Dictionary<string, Button> buttons = new();
     bool resume, allowClose, closed, dragging, orderQueued;
     Window? drawing, recovery;
@@ -30,8 +31,9 @@ sealed class MainToolbar : Window
     public bool CaptureExcluded { get; private set; }
 
     public MainToolbar(Settings settings, IReadOnlyDictionary<string, Action> commands, Func<string, bool> active,
-        Func<bool> busy, Action save, Func<string, bool>? execute = null, Func<bool>? dismiss = null)
+        Func<bool> busy, Action save, Func<string, bool>? execute = null, Func<bool>? dismiss = null, StudioController? studio = null)
     {
+        this.studio = studio; this.commands = commands;
         this.settings = settings; this.busy = busy; this.active = active; this.save = save;
         Title = "PicoPeg"; WindowStyle = WindowStyle.None; AllowsTransparency = true;
         Background = Brushes.Transparent; Topmost = true; ShowInTaskbar = false; ShowActivated = false;
@@ -40,7 +42,8 @@ sealed class MainToolbar : Window
             ? new System.Drawing.Point((int)x, (int)y) : System.Windows.Forms.Cursor.Position;
         var initialArea = System.Windows.Forms.Screen.FromPoint(anchor).WorkingArea;
         Left = settings.ToolbarX ?? initialArea.Left; Top = settings.ToolbarY ?? initialArea.Top;
-        var grip = new TextBlock { Text = "⠿", Foreground = Brushes.Gray, FontSize = 22, Margin = new Thickness(4), Cursor = Cursors.SizeAll, ToolTip = Ui.T("拖动工具条", "Drag toolbar") };
+        var grip = new Border { Child = PicoTheme.Symbol("grip", size: 14), Background = Brushes.Transparent,
+            Width = 24, Height = 28, Cursor = Cursors.SizeAll, ToolTip = Ui.T("拖动工具条", "Drag toolbar") };
         grip.MouseLeftButtonDown += (_, _) =>
         {
             dragging = true;
@@ -60,16 +63,8 @@ sealed class MainToolbar : Window
             }
         };
         row.Children.Add(grip);
-        row.Children.Add(new TextBlock { Text = Ui.T("工具", "Tools"), Foreground = Brushes.LightGray, FontSize = 11, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) });
-        foreach (var pair in new[] { ("draw", "✎"), ("highlight", "◉"), ("laser", "•"), ("spotlight", "◐"), ("magnifier", "⌕"), ("whiteboard", "▣"), ("capture", "▧"), ("fullScreen", "▤"), ("recordRegion", "●"), ("clothesline", "⌁"), ("sizeDown", "−"), ("sizeUp", "+"), ("toggleControls", "☰"), ("togglePassthrough", "↗"), ("guide", "?"), ("keystrokes", "⌨"), ("preferences", "⚙") })
-        {
-            var key = pair.Item1;
-            if (!commands.ContainsKey(key)) continue;
-            var button = Ui.Icon(pair.Item2, Hint(key), () => commands[key]());
-            buttons[key] = button; row.Children.Add(button);
-        }
-        row.Children.Add(Ui.Icon("×", Ui.T("隐藏工具条", "Hide toolbar"), () => { settings.ToolbarVisible = false; Hide(); SaveSafely(); }));
-        Content = new Border { Background = new SolidColorBrush(Color.FromArgb(235, 28, 33, 43)), CornerRadius = new CornerRadius(14), BorderBrush = new SolidColorBrush(Color.FromArgb(65, 255, 255, 255)), BorderThickness = new Thickness(1), Child = row };
+        BuildToolbar();
+        Content = PicoTheme.Panel(row, 21, 9, 6);
         SourceInitialized += (_, _) => CaptureExcluded = SetWindowDisplayAffinity(new WindowInteropHelper(this).Handle, 0x11);
         Loaded += (_, _) =>
         {
@@ -94,7 +89,11 @@ sealed class MainToolbar : Window
             var command = PresentationCommand(e.Key, e.SystemKey, Keyboard.Modifiers);
             if (command != null) e.Handled = execute?.Invoke(command) ?? false;
         };
-        IsVisibleChanged += (_, _) => RefreshDrawingOrder();
+        IsVisibleChanged += (_, _) =>
+        {
+            if (drawing is EditorWindow editor) editor.SetHosted(settings.ToolbarVisible);
+            RefreshDrawingOrder();
+        };
         SizeChanged += DrawingChanged;
         UpdateState(); timer.Tick += (_, _) => UpdateState(); timer.Start();
         Closed += (_, _) => { closed = true; timer.Stop(); UntrackDrawing(); };
@@ -113,7 +112,14 @@ sealed class MainToolbar : Window
     }
     string Hint(string key) => Ui.Hint(key) + (settings.Shortcuts.TryGetValue(key, out var binding) ? " · " + binding : "");
     void SaveSafely() { try { save(); } catch (Exception error) { System.Windows.MessageBox.Show(error.Message, "PicoPeg"); } }
-    void FitWidth(System.Drawing.Rectangle area, double scale) => row.MaxWidth = Math.Max(160, area.Width / scale - 20);
+    void FitWidth(System.Drawing.Rectangle area, double scale)
+    {
+        // Keep the palette on the drawing row and wrap the action group together.
+        double available = Math.Max(160, area.Width / scale - 32);
+        row.MaxWidth = double.PositiveInfinity;
+        row.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        row.MaxWidth = row.DesiredSize.Width <= available ? available : Math.Min(available, 586);
+    }
     void Position(System.Drawing.Rectangle area, double x, double y)
     {
         var dpi = VisualTreeHelper.GetDpi(this);
@@ -155,12 +161,7 @@ sealed class MainToolbar : Window
     void UpdateState()
     {
         if (closed) return;
-        foreach (var pair in buttons)
-        {
-            pair.Value.ToolTip = Hint(pair.Key);
-            pair.Value.Background = active(pair.Key) ? new SolidColorBrush(Color.FromRgb(45, 111, 151)) : Brushes.Transparent;
-            pair.Value.IsEnabled = !busy() || pair.Key != "recordRegion";
-        }
+        RefreshButtons();
         if (busy()) { if (IsVisible) { resume = true; Hide(); } }
         else if (resume && suspended == 0) { resume = false; if (settings.ToolbarVisible) Show(); }
     }
@@ -169,6 +170,12 @@ sealed class MainToolbar : Window
     {
         UntrackDrawing();
         drawing = canvas;
+        if (canvas is EditorWindow editor)
+        {
+            editor.SetHosted(settings.ToolbarVisible);
+            editor.ToolbarChanged += EditorChanged;
+            EditorChanged();
+        }
         if (canvas.Content is Panel panel)
             foreach (UIElement child in panel.Children)
                 if (child is WrapPanel { VerticalAlignment: VerticalAlignment.Top } tools)
@@ -222,6 +229,11 @@ sealed class MainToolbar : Window
     void UntrackDrawing()
     {
         if (drawing == null) return;
+        if (drawing is EditorWindow editor)
+        {
+            editor.ToolbarChanged -= EditorChanged;
+            editor.SetHosted(false);
+        }
         TrackRecovery(null);
         if (drawingTools != null)
         {
@@ -237,6 +249,9 @@ sealed class MainToolbar : Window
         if (drawingSource is { IsDisposed: false }) drawingSource.RemoveHook(DrawingMessage);
         drawingSource = null;
         drawing = null;
+        if (hiddenByEditor && !closed && suspended == 0 && settings.ToolbarVisible && !busy()) Show();
+        hiddenByEditor = false;
+        if (!closed) RefreshButtons();
     }
     internal void RefreshDrawingOrder()
     {

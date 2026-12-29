@@ -829,11 +829,24 @@ struct ScreenMarkAppTests {
         defer { defaults.removePersistentDomain(forName: name) }
         _ = try #require(NSScreen.screens.first)
         controller.settings.autoSaveSessionScreenshots = false
+        // Wait for the mock to observe each call. A busy main actor can otherwise
+        // exhaust a shared polling deadline before the second task is scheduled.
+        let (requests, continuation) = AsyncStream<Int>.makeStream()
+        capture.onCapture = { [weak capture] _, _ in
+            continuation.yield(capture?.fullScreenCopyRequests.count ?? 0)
+        }
+        let timeout = Task {
+            try await Task.sleep(for: .seconds(15))
+            continuation.finish()
+        }
+        defer { timeout.cancel(); continuation.finish() }
+        var iterator = requests.makeAsyncIterator()
         controller.saveScreenshot()
-        let deadline = Date().addingTimeInterval(2)
-        while capture.fullScreenCopyRequests.isEmpty && Date() < deadline { await Task.yield() }
+        let first = await iterator.next()
+        try #require(first == 1)
         controller.captureFullScreenToClipboard()
-        while capture.fullScreenCopyRequests.count < 2 && Date() < deadline { await Task.yield() }
+        let second = await iterator.next()
+        try #require(second == 2)
         #expect(capture.fullScreenSaveRequests == [true, false])
         #expect(capture.fullScreenCopyRequests == [false, true])
     }

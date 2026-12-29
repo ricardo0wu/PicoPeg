@@ -7,15 +7,15 @@ using System.Windows.Media.Imaging;
 using Microsoft.Win32;
 namespace ScreenMark.Studio;
 
-internal sealed class EditorWindow : Window
+internal partial class EditorWindow : Window
 {
     readonly bool standalone;
     readonly Dictionary<string, Button> toolButtons = [];
-    Slider strokeSlider = null!;
+    readonly TextBlock widthValue = new() { FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = PicoTheme.Ink, Width = 23, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
     WrapPanel controls = null!; Window? recovery; bool passthrough;
     internal bool ControlsVisible => controls.Visibility == Visibility.Visible;
     internal bool Passthrough => passthrough;
-    readonly Border stylePreview = new() { Width = 36, Height = 22, Margin = new Thickness(3), BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1) };
+    readonly bool inline;
     bool legacyCallback; readonly HeldPassthrough heldState = new(); bool temporaryPass;
     System.Windows.Threading.DispatcherTimer? pendingMouseUp;
     readonly Action<Preferences>? persistPreferences;
@@ -52,8 +52,9 @@ internal sealed class EditorWindow : Window
     string T(string en, string zh) => chinese ? zh : en;
     internal EditorWindow(BitmapSource source, Action<BitmapSource, string> finished, bool chinese, Func<Preferences> preferences, bool whiteboard = false, bool desktop = false, bool testMode = false, Action<Preferences>? persistPreferences = null)
         : this(source, (bitmap, action) => { finished(bitmap, action); return true; }, chinese, preferences, whiteboard, desktop, testMode, null, persistPreferences) { legacyCallback = true; }
-    internal EditorWindow(BitmapSource source, Func<BitmapSource, string, bool> finished, bool chinese, Func<Preferences> preferences, bool whiteboard = false, bool desktop = false, bool testMode = false, Func<Func<BitmapSource, string, bool>?>? boardOutput = null, Action<Preferences>? persistPreferences = null)
+    internal EditorWindow(BitmapSource source, Func<BitmapSource, string, bool> finished, bool chinese, Func<Preferences> preferences, bool whiteboard = false, bool desktop = false, bool testMode = false, Func<Func<BitmapSource, string, bool>?>? boardOutput = null, Action<Preferences>? persistPreferences = null, bool inline = false)
     {
+        this.inline = inline;
         this.persistPreferences = persistPreferences;
         this.desktop = desktop;
         this.testMode = testMode;
@@ -67,43 +68,36 @@ internal sealed class EditorWindow : Window
         color = preferences().Color;
         width = preferences().Width;
         Title = T("PicoPeg Studio", "PicoPeg 标注");
-        Width = 1150;
-        Height = 800;
-        Background = DocumentRenderer.Brush("#FF191C23");
+        Width = Math.Min(1150, SystemParameters.WorkArea.Width);
+        Height = Math.Min(800, SystemParameters.WorkArea.Height);
+        FontFamily = PicoTheme.Typeface;
+        Background = PicoTheme.Pane;
+        if (inline) tool = "V";
         var root = new DockPanel();
-        var bar = new WrapPanel
-        {
-            Margin = new Thickness(6)
-        };
-        controls = bar;
+        var bar = controls = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
         DockPanel.SetDock(outputStatus, Dock.Bottom);
         root.Children.Add(outputStatus);
-        DockPanel.SetDock(bar, Dock.Top);
-        root.Children.Add(bar);
+        var chrome = PicoTheme.Panel(bar, inline ? 10 : 21, 10, 6);
+        ToolbarSurface = chrome;
+        chrome.HorizontalAlignment = HorizontalAlignment.Center;
+        chrome.Margin = new Thickness(10);
+        DockPanel.SetDock(chrome, Dock.Top);
+        root.Children.Add(chrome);
         Button Button(string label, Action action)
         {
-            var b = new Button
-            {
-                Content = label,
-                Margin = new Thickness(2),
-                Padding = new Thickness(7, 5, 7, 5)
-            };
-            b.Click += (_, _) => action();
+            var b = PicoTheme.Caption(label, action);
             bar.Children.Add(b);
             return b;
         }
-        foreach (var (key, en, zh) in new[] { ("V", "Select", "选择"), ("F", "Pen", "画笔"), ("H", "Highlight", "荧光笔"), ("L", "Line", "直线"), ("A", "Arrow", "箭头"), ("R", "Rectangle", "矩形"), ("C", "Ellipse", "椭圆"), ("M", "Mosaic", "马赛克"), ("B", "Blur", "模糊"), ("N", "Number", "编号"), ("T", "Text", "文字"), ("E", "Erase", "橡皮") })
+        foreach (var (key, en, zh) in PicoTheme.Tools)
         {
-            var k = key;
-            var toolButton = Button($"{T(en, zh)} {key}", () =>
-            {
-                CommitText(); SelectTool(k);
-            });
-            toolButton.Content = $"{key switch { "V" => "↖", "F" => "✎", "H" => "▰", "L" => "╱", "A" => "↗", "R" => "□", "C" => "○", "M" => "▦", "B" => "◌", "N" => "①", "T" => "T", _ => "⌫" }} {T(en, zh)} {key}";
-            toolButton.ToolTip = $"{T(en, zh)} ({key})"; toolButtons[k] = toolButton;
+            var label = T(en, zh);
+            var button = PicoTheme.Icon(key, label, () => ChooseTool(key), hint: $"{label} ({key})");
+            toolButtons[key] = button;
+            bar.Children.Add(button);
         }
         SelectTool(tool);
-        if (whiteboard)
+        if (whiteboard && !desktop)
         {
             void Page(int delta)
             {
@@ -129,20 +123,20 @@ internal sealed class EditorWindow : Window
             {
                 Width = 95,
                 ItemsSource = new[] { T("Black", "黑色"), T("White", "白色"), T("Green", "绿色"), T("Cream", "米色") },
-                SelectedIndex = 0,
+                SelectedIndex = preferences().BoardTone, Style = PicoTheme.Style("Choice"),
                 ToolTip = T("Background", "背景")
             };
             var pattern = new ComboBox
             {
                 Width = 80,
                 ItemsSource = new[] { T("None", "无"), T("Dots", "点阵"), T("Grid", "网格") },
-                SelectedIndex = 0,
+                SelectedIndex = preferences().BoardPattern, Style = PicoTheme.Style("Choice"),
                 ToolTip = T("Pattern", "纹理")
             };
             void Rebuild()
             {
                 CommitText();
-                this.source = CanvasBitmap.Create(this.source.PixelWidth, this.source.PixelHeight, new[] { "Black", "White", "#FF16332A", "#FFFFF3D6" }[background.SelectedIndex], new[] { "none", "dots", "grid" }[pattern.SelectedIndex]);
+                this.source = CanvasBitmap.Create(this.source.PixelWidth, this.source.PixelHeight, Preferences.BoardColors[background.SelectedIndex], Preferences.Patterns[pattern.SelectedIndex]);
                 Refresh();
             }
             background.SelectionChanged += (_, _) => Rebuild();
@@ -160,78 +154,12 @@ internal sealed class EditorWindow : Window
             {
                 var parts = dimensions.Text.ToLowerInvariant().Replace('×', 'x').Split('x'); if (parts.Length == 2 && int.TryParse(parts[0], out var w) && int.TryParse(parts[1], out var h) && w > 0 && h > 0 && w <= 16384 && h <= 16384)
                 {
-                    this.source = CanvasBitmap.Create(w, h, new[] { "Black", "White", "#FF16332A", "#FFFFF3D6" }[background.SelectedIndex], new[] { "none", "dots", "grid" }[pattern.SelectedIndex]); Refresh();
+                    this.source = CanvasBitmap.Create(w, h, Preferences.BoardColors[background.SelectedIndex], Preferences.Patterns[pattern.SelectedIndex]); Refresh();
                 }
                 else MessageBox.Show(T("Enter width×height (1–16384)", "请输入宽×高（1–16384）"));
             });
         }
-        stylePreview.Background = DocumentRenderer.Brush(color); stylePreview.ToolTip = T("Stroke preview", "笔触预览"); bar.Children.Add(stylePreview);
-        var colors = new ComboBox
-        {
-            Width = 95,
-            Margin = new Thickness(3),
-            ItemsSource = new[] { "#FFFF4500", "#FFFFD700", "#FF32CD32", "#FF00BFFF", "#FFFFFFFF", "#FF000000" },
-            SelectedItem = color
-        };
-        void ChangeColor(string value)
-        {
-            color = value;
-            if (text.IsVisible)
-            {
-                text.Foreground = DocumentRenderer.Brush(value);
-                if (editingText != null) editingText = editingText with { Color = value };
-            }
-            SaveDrawingPreferences();
-        }
-        colors.SelectionChanged += (_, _) =>
-        {
-            if (colors.SelectedItem is string c) ChangeColor(c);
-        };
-        bar.Children.Add(colors);
-        Button(T("Gradient", "渐变"), () =>
-        {
-            colors.SelectedIndex = -1;
-            ChangeColor(StrokeStyles.Next(color));
-        });
-        var widths = new Slider
-        {
-            Minimum = 1,
-            Maximum = 40,
-            Value = width,
-            Width = 85,
-            ToolTip = T("Stroke width", "笔宽")
-        };
-        strokeSlider = widths;
-        widths.ValueChanged += (_, _) => { width = widths.Value; SaveDrawingPreferences(); };
-        bar.Children.Add(widths);
-        Button(T("Undo", "撤销"), () =>
-        {
-            CommitText(); history.Undo(); Refresh();
-        });
-        Button(T("Redo", "重做"), () =>
-        {
-            CommitText(); history.Redo(); Refresh();
-        });
-        Button(T("Delete", "删除"), Delete);
-        Button(T("Clear", "清空"), () =>
-        {
-            CommitText();
-            selected = -1;
-            if (history.Current.Marks.Length == 0) return;
-            history.Set(new Document([]));
-            Refresh();
-        });
-        Button("−", () => SetZoom(zoom / 1.25));
-        Button("+", () => SetZoom(zoom * 1.25));
-        Button(T("Quick Beautify", "快速美化"), () =>
-        {
-            CommitText(); beautify = !beautify; Refresh();
-        });
-        foreach (var (key, en, zh) in new[] { ("apply", "Apply", "应用"), ("copy", "Copy", "复制"), ("save", "Save", "保存"), ("pin", "Pin", "贴图"), ("hang", "Hang", "悬挂"), ("cancel", "Cancel", "取消") })
-        {
-            var k = key;
-            Button(T(en, zh), () => Finish(k));
-        }
+        BuildEditingActions(bar);
         surface.Width = source.PixelWidth;
         surface.Height = source.PixelHeight;
         surface.Background = Brushes.Transparent;
@@ -257,7 +185,13 @@ internal sealed class EditorWindow : Window
         textLayer.Children.Add(text);
         textLayer.Children.Add(hint);
         surface.Children.Add(textLayer);
-        if (desktop)
+        if (inline)
+        {
+            root.Children.Remove(chrome);
+            root.Children.Remove(outputStatus);
+            chrome.Margin = new Thickness(0);
+        }
+        else if (desktop)
         {
             WindowStyle = WindowStyle.None;
             AllowsTransparency = true;
@@ -268,13 +202,13 @@ internal sealed class EditorWindow : Window
             ShowInTaskbar = false;
             // The desktop canvas has one direct parent. Never first attach it
             // to a ScrollViewer: removing that viewer does not detach its Content.
-            root.Children.Remove(bar);
+            root.Children.Remove(chrome);
             root.Children.Remove(outputStatus);
             var grid = new Grid();
             grid.Children.Add(surface);
-            bar.Background = new SolidColorBrush(Color.FromArgb(235, 240, 240, 245));
-            bar.VerticalAlignment = VerticalAlignment.Top;
-            grid.Children.Add(bar);
+            chrome.VerticalAlignment = VerticalAlignment.Top;
+            chrome.Visibility = bar.Visibility;
+            grid.Children.Add(chrome);
             outputStatus.VerticalAlignment = VerticalAlignment.Bottom;
             grid.Children.Add(outputStatus);
             Content = grid;
@@ -584,17 +518,19 @@ internal sealed class EditorWindow : Window
     BitmapSource Render() => DocumentRenderer.Render(source, history.Current, desktop);
     void Refresh(Document? preview = null)
     {
-        var bitmap = DocumentRenderer.Render(source, preview ?? history.Current, desktop);
+        var document = preview ?? history.Current;
+        var bitmap = !desktop && document.Marks.Length == 0 ? source : DocumentRenderer.Render(source, document, desktop);
         if (beautify) bitmap = DocumentRenderer.Beautify(bitmap, preferences());
         surface.Width = bitmap.PixelWidth;
         surface.Height = bitmap.PixelHeight;
         image.Width = bitmap.PixelWidth;
         image.Height = bitmap.PixelHeight;
         image.Source = bitmap;
+        RefreshToolbar();
     }
     void SaveDrawingPreferences()
     {
-        stylePreview.Background = DocumentRenderer.Brush(color);
+        RefreshToolbar();
         try { persistPreferences?.Invoke(preferences() with { Color = color, Width = width }); } catch (Exception ex) { outputStatus.Text = T("Could not save preferences: ", "无法保存偏好：") + ex.Message; }
     }
     void UpdateHeldModifier() { if (testMode) return; SetTemporaryPass(heldState.Update(IsActive, text.IsKeyboardFocusWithin, preferences().PassthroughModifier == "shift" && Keyboard.Modifiers == ModifierKeys.Shift)); }
@@ -643,11 +579,22 @@ internal sealed class EditorWindow : Window
         if (!testMode) { var handle = new System.Windows.Interop.WindowInteropHelper(this).Handle; long style = GetStyle(handle, -20).ToInt64(); SetStyle(handle, -20, new IntPtr((passthrough || temporaryPass) ? style | 0x20 : style & ~0x20)); }
     }
     internal bool TemporaryPass => temporaryPass;
-    void SelectTool(string value) { tool = value; foreach (var pair in toolButtons) pair.Value.Background = pair.Key == value ? Brushes.LightSkyBlue : SystemColors.ControlBrush; }
+    void SelectTool(string value)
+    {
+        tool = value;
+        foreach (var pair in toolButtons)
+            pair.Value.Background = pair.Key == value ? PicoTheme.Accent : Brushes.Transparent;
+        surface.Cursor = tool == "V" ? Cursors.Arrow : tool == "T" ? Cursors.IBeam : Cursors.Cross;
+        RefreshToolbar();
+    }
     internal bool ExecutePresentationCommand(string command)
     {
         if (output.Busy || text.IsKeyboardFocusWithin) return false;
-        if (command == "toggleControls") controls.Visibility = ControlsVisible ? Visibility.Collapsed : Visibility.Visible;
+        if (command == "toggleControls")
+        {
+            controls.Visibility = ControlsVisible ? Visibility.Collapsed : Visibility.Visible;
+            UpdateToolbarVisibility();
+        }
         else if (command == "togglePassthrough" && desktop)
         {
             passthrough = !passthrough;
@@ -677,7 +624,13 @@ internal sealed class EditorWindow : Window
         else recovery?.Hide();
         return true;
     }
-    internal void SetStrokeWidth(double value) { width = value; strokeSlider.Value = value; }
+    internal void SetStrokeWidth(double value)
+    {
+        double next = Math.Clamp(value, 1, 64);
+        if (width == next) return;
+        width = next;
+        SaveDrawingPreferences();
+    }
     [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] static extern IntPtr GetStyle(IntPtr handle, int index);
     [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] static extern IntPtr SetStyle(IntPtr handle, int index, IntPtr value);
     bool Notify(BitmapSource bitmap, string action)
@@ -706,9 +659,10 @@ internal sealed class EditorWindow : Window
         {
             CommitText();
             IsEnabled = false;
+            if (inline && action != "cancel") Hide();
             bool close = output.Run(action, () =>
             {
-                var result = action == "cancel" ? source : Render();
+                var result = action == "cancel" || (inline && history.Current.Marks.Length == 0) ? source : Render();
                 if (beautify && action != "cancel") result = DocumentRenderer.Beautify(result, preferences());
                 var host = boardOutput?.Invoke();
                 if (host != null) return host(result, action);
@@ -740,6 +694,14 @@ internal sealed class EditorWindow : Window
             if (legacyCallback && notified) output.Run("cancel", () => true);
             if (output.Done) Close();
         }
-        finally { IsEnabled = true; }
+        finally
+        {
+            IsEnabled = true;
+            if (inline && !output.Done && !IsVisible)
+            {
+                outputStatus.Visibility = Visibility.Visible;
+                Show(); Activate();
+            }
+        }
     }
 }

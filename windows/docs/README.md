@@ -6,20 +6,28 @@ PicoPeg 沿用 ScreenMark 的设置和晾衣架目录。升级前请从托盘退
 
 PicoPeg keeps your ScreenMark preferences and clothesline. Quit the old app from the tray before upgrading. If you use Launch at login, turn it off in the old app and enable it again in PicoPeg.
 
-支持 Windows 10 22H2 或 Windows 11 x64。完整解压后，以普通用户启动 PicoPeg.exe，保留所有子目录。工具条首次显示在当前工作区底部居中。拖动左端手柄可保存位置。打开或关闭画布时，主工具条保持原位。如果两排工具重叠，桌面绘制工具会移到主工具条下方。
+支持 Windows 10 22H2 或 Windows 11 x64。完整解压后，以普通用户启动 PicoPeg.exe，保留所有子目录。工具条首次显示在当前工作区底部居中。拖动左端手柄可保存位置。点击画笔、箭头或文字即可在桌面上标注。颜色和笔宽在同一条工具栏上。点「…」使用放大镜、聚光灯和按键显示。
 
-Extract the entire archive and run PicoPeg.exe as a standard user on Windows 10 22H2 or Windows 11 x64. Keep all subdirectories. A new toolbar starts at the bottom center of the work area. Drag its left grip to save a position. Opening and closing the canvas keeps the toolbar in place. If the desktop drawing tools would overlap it, they appear below it.
+Extract the entire archive and run PicoPeg.exe as a standard user on Windows 10 22H2 or Windows 11 x64. Keep all subdirectories. A new toolbar starts at the bottom center of the work area. Drag its left grip to save a position. Choose a pen, arrow or text tool to draw on the desktop. Colors and width stay on the same toolbar. Use the More menu for the magnifier, spotlight and keystrokes.
 
 - 选择文字工具（`T`）后点击画布，按 `Ctrl+A` 全选、`Ctrl+X` 剪切、`Ctrl+C` 复制、`Ctrl+V` 粘贴。粘贴会替换选中内容并保留换行。`Ctrl+Z` 撤销，`Ctrl+Y` 或 `Ctrl+Shift+Z` 重做。调整颜色或笔宽后，这些快捷键仍作用于打开的文字框。按 `Enter` 提交，`Shift+Enter` 换行。
 - Select Text (`T`) and click the canvas. Use `Ctrl+A` to select all, `Ctrl+X` to cut, `Ctrl+C` to copy and `Ctrl+V` to paste. Pasting preserves line breaks and replaces selected text. Use `Ctrl+Z` to undo and `Ctrl+Y` or `Ctrl+Shift+Z` to redo. These shortcuts still work on the open annotation after you change a color or stroke width. Press `Enter` to finish or `Shift+Enter` for a new line.
 - 区域截图用浮条、托盘“区域截图”或默认 Ctrl+Alt+2。拖动框选，单击或右键选窗口，Esc 取消。托盘“全桌面截图”会立即截取整个虚拟桌面。
 - Use the toolbar, the tray’s Region capture command or the default Ctrl+Alt+2. Drag a region, click or right-click a window, or press Escape to cancel. Capture entire desktop immediately captures all screens.
-- 结果窗点“贴图”或“挂架”。贴图双击编辑，点“应用”更新原贴图，点“悬挂”输出到晾衣架。贴图盖住编辑按钮时先拖开贴图。关闭内容窗口后可从浮条或托盘继续操作，完全退出请用托盘“退出”。
-- Choose Pin or Hang. Double-click a pin to edit. Apply updates the pin and Hang sends the result to the clothesline. Move a pin aside if it covers editor buttons. Close content windows to keep working, or use Quit in the tray to exit.
+- 松开鼠标即可在原选区直接标注。点绿色对勾或按 Enter 复制，Ctrl+S 保存，图钉贴图，金色衣架悬挂。双击贴图原位编辑，对勾应用修改，Esc 保留原图。关闭内容窗口后可从浮条或托盘继续操作，完全退出请用托盘“退出”。
+- Annotate the selected area in place. Press Enter or click the green checkmark to copy, Ctrl+S to save, the pin to float, or the gold hanger to add it to the clothesline. Double-click a pin to edit it. Confirm to update the same pin or press Esc to keep the original.
 - 桌面标注获得焦点时，Ctrl+F10 显隐绘制工具，Ctrl+F11 切换锁定穿透。启用按住 Shift 临时穿透后，失焦时会等当前鼠标点击松开再恢复绘制。
 - With drawing focused, Ctrl+F10 toggles tools and Ctrl+F11 toggles locked click-through. When temporary Shift click-through is enabled, a click that transfers focus stays with the receiving window until release.
 - 晾衣架保留顺序和内容。拖出可复制文件，“复制全部”会写入系统剪贴板。收衣可将受管文件移入回收站。录制成功后加入晾衣架，是否复制文件由偏好设置控制。
 - The clothesline keeps items in order across launches. Drag out to copy files. Copy all replaces the system clipboard with an ordered file list. Removing managed files can send them to the Recycle Bin. Completed recordings are added to the clothesline. Automatic file copying is configurable.
+
+## Interface
+
+![Windows 悬浮工具条 / Drawing toolbar](images/toolbar-active.png)
+
+![Windows 框选标注 / Annotate in place](images/in-place-zh.png)
+
+[英文版截图 / English capture](images/in-place-en.png) · [中文偏好设置](images/preferences-zh.png) · [Preferences in English](images/preferences-en.png)
 
 ## 构建与验证 / Build and verification
 

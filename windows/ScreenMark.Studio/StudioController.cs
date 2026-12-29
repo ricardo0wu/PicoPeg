@@ -65,11 +65,22 @@ public sealed class StudioController : IDisposable
         ArgumentNullException.ThrowIfNull(finished);
         Track(new EditorWindow(source, finished, chinese, () => preferences, testMode: testInput != null, persistPreferences: SavePreferences));
     }
-    void SavePreferences(Preferences value)
+    internal bool IsTestSession => testInput != null;
+    internal Preferences CurrentPreferences => preferences;
+    internal void SavePreferences(Preferences value)
     {
         value = value.Validate();
         if (testInput == null) { System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(settingsPath)!); AtomicFiles.Write(settingsPath, stream => System.Text.Json.JsonSerializer.Serialize(stream, value)); }
         preferences = value;
+    }
+    internal void ApplyPreferences(Preferences value)
+    {
+        SavePreferences(value);
+        foreach (var effect in effects.Values)
+        {
+            if (effect is PresentationWindow presentation) presentation.UpdatePreferences(preferences);
+            if (effect is EditorWindow editor) editor.ApplyStroke(preferences);
+        }
     }
     public Func<BitmapSource, string, bool>? BoardOutput { get; set; }
     public void EditWithResult(BitmapSource source, Func<BitmapSource, string, bool> finished)
@@ -89,7 +100,7 @@ public sealed class StudioController : IDisposable
         Window w;
         if (effect is "whiteboard" or "draw")
         {
-            var source = CanvasBitmap.Create(testInput?.Width ?? DesktopBounds.Read().Width, testInput?.Height ?? DesktopBounds.Read().Height, effect == "draw" ? "Transparent" : "Black", "none");
+            var source = CanvasBitmap.Create(testInput?.Width ?? DesktopBounds.Read().Width, testInput?.Height ?? DesktopBounds.Read().Height, effect == "draw" ? "Transparent" : Preferences.BoardColors[preferences.BoardTone], effect == "draw" ? "none" : Preferences.Patterns[preferences.BoardPattern]);
             w = new EditorWindow(source, (bitmap, action) => true, chinese, () => preferences, true, effect == "draw", testInput != null, () => BoardOutput, SavePreferences)
             {
                 Title = effect == "draw" ? T("PicoPeg Desktop Drawing", "PicoPeg 桌面标注") : T("PicoPeg Whiteboard", "PicoPeg 白板")

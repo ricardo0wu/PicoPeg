@@ -19,6 +19,8 @@ VIAddVersionKey "LegalCopyright" "PicoPeg contributors"
 !include "x64.nsh"
 !include "FileFunc.nsh"
 !define UninstKey "Software\Microsoft\Windows\CurrentVersion\Uninstall\PicoPeg-x64"
+!define MUI_ICON "PicoPeg.ico"
+!define MUI_UNICON "PicoPeg.ico"
 !define MUI_ABORTWARNING
 !define MUI_WELCOMEPAGE_TEXT "$(Welcome)"
 !insertmacro MUI_PAGE_WELCOME
@@ -76,7 +78,7 @@ Section
   IfErrors failed
   StrCmp $SkipIntegration 1 done
   SetOutPath "$INSTDIR"
-  CreateShortcut "$SMPROGRAMS\PicoPeg.lnk" "$INSTDIR\PicoPeg.exe"
+  CreateShortcut "$SMPROGRAMS\PicoPeg.lnk" "$INSTDIR\PicoPeg.exe" "" "$INSTDIR\PicoPeg.exe" 0
   IfErrors failed
   SetRegView 64
   WriteRegStr HKCU "${UninstKey}" "DisplayName" "PicoPeg (x64)"

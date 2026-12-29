@@ -13,7 +13,7 @@ using System.Threading.Tasks;
 using System.Windows.Input;
 using System.Windows.Interop;
 namespace ScreenMark.App;
-static class SelfTest {
+static partial class SelfTest {
  [System.Runtime.InteropServices.DllImport("user32.dll")] static extern nint GetWindow(nint hwnd, uint command);
  static bool Above(Window bar,Window canvas)
  {
@@ -127,12 +127,11 @@ static class SelfTest {
      {
          if(action!="save" || bitmap!=image)throw new InvalidOperationException("Capture source changed");
          return ++attempts==1?null:output;
-     }),()=>throw new InvalidOperationException("Unexpected edit"));
+     }));
      try
      {
          popup.Show();
-         var bar=(WrapPanel)((StackPanel)popup.Content).Children[1];
-         var save=bar.Children.OfType<Button>().Single(b=>Equals(b.Content,Ui.Action("save")));
+         var save=popup.ActionButton("save");
          save.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
          if(!popup.IsVisible || attempts!=1 || File.Exists(output))throw new InvalidOperationException("Cancelled save lost the capture popup");
          save.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -158,7 +157,7 @@ static class SelfTest {
  static async Task CheckRecognitionRetry(BitmapSource image)
  {
      int writes=0, messages=0;
-     var popup=new CaptureActions(image,(_,_)=>false,()=>{});
+     var popup=new CaptureActions(image,(_,_)=>false);
      void Notify(string message,string title)
      {
          if(string.IsNullOrWhiteSpace(message))throw new InvalidOperationException("Blank recognition feedback");
@@ -181,7 +180,7 @@ static class SelfTest {
      finally { if(popup.IsVisible)popup.Close(); }
 
      var pending=new TaskCompletionSource<string?>();
-     popup=new CaptureActions(image,(_,_)=>false,()=>{});
+     popup=new CaptureActions(image,(_,_)=>false);
      popup.Show();
      var work=popup.RecognizeAsync(()=>pending.Task,true,Copy,Notify);
      popup.Close();
@@ -194,6 +193,7 @@ static class SelfTest {
  var content=new Border{Background=Brushes.MidnightBlue,Width=480,Height=240,Child=new TextBlock{Text="PicoPeg Windows\n隔离渲染测试 · Isolated render test",FontSize=24,Foreground=Brushes.White,Margin=new Thickness(20)}};
  var window=new Window{Title="PicoPeg isolated self-test",Content=content,SizeToContent=SizeToContent.WidthAndHeight,ShowActivated=false,ShowInTaskbar=false,WindowStartupLocation=WindowStartupLocation.Manual,Left=20,Top=20};
  window.ContentRendered+=async(_,_)=>{try{var image=new RenderTargetBitmap(480,240,96,96,PixelFormats.Pbgra32);image.Render(content);var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(image));using(var file=File.Create(Path.Combine(directory,"own-window.png")))png.Save(file);report.AppendLine("PASS WPF window ContentRendered and own visual PNG (no desktop capture)");
+ CheckVisualParity(image, directory, report);
  CheckCaptureRetry(image,directory);report.AppendLine("PASS cancelled capture save retained the original image for retry");
  await CheckRecognitionRetry(image);report.AppendLine("PASS empty OCR, missed barcode, failed copy, retry and late recognition after close");
  await CheckToolbarPlacement();report.AppendLine("PASS fixed floating toolbar and unobstructed drawing controls across visibility changes");
@@ -209,11 +209,22 @@ static class SelfTest {
  foreach(bool chinese in new[]{true,false}){Ui.Chinese=chinese;var suffix=chinese?"zh":"en";var demoSettings=new ScreenMark.Core.Settings{ToolbarX=40,ToolbarY=40,Language=chinese?"zh":"en"};var demoCommands=new System.Collections.Generic.Dictionary<string,Action>();foreach(var key in new[]{"draw","highlight","laser","spotlight","magnifier","whiteboard","capture","fullScreen","recordRegion","clothesline","guide","keystrokes","sizeUp","sizeDown","toggleControls","togglePassthrough","preferences","toolbar"})demoCommands[key]=()=>{};
  bool simulatedBusy=false;var demoToolbar=new MainToolbar(demoSettings,demoCommands,key=>key=="draw",()=>simulatedBusy,()=>{}){ShowActivated=false};demoToolbar.Show();demoToolbar.UpdateLayout();Snapshot(demoToolbar,Path.Combine(directory,"toolbar-"+suffix+".png"));var firstLease=demoToolbar.Suspend();var secondLease=demoToolbar.Suspend();firstLease.Dispose();firstLease.Dispose();demoToolbar.ApplyVisibility(true);if(demoToolbar.IsVisible)throw new InvalidOperationException("Nested toolbar capture exclusion failed");secondLease.Dispose();if(!demoToolbar.IsVisible)throw new InvalidOperationException("Toolbar restore failed");report.AppendLine("PASS toolbar nested capture restore "+suffix+"; native affinity="+demoToolbar.CaptureExcluded);simulatedBusy=true;for(int wait=0;wait<40&&demoToolbar.IsVisible;wait++)await System.Threading.Tasks.Task.Delay(50);if(demoToolbar.IsVisible)throw new InvalidOperationException("Toolbar remained visible while recording busy");simulatedBusy=false;for(int wait=0;wait<40&&!demoToolbar.IsVisible;wait++)await System.Threading.Tasks.Task.Delay(50);if(!demoToolbar.IsVisible)throw new InvalidOperationException("Toolbar did not recover after recording busy");report.AppendLine("PASS controlled recording-busy toolbar hide/restore "+suffix);demoToolbar.Close();if(demoToolbar.IsVisible||demoSettings.ToolbarVisible)throw new InvalidOperationException("Toolbar close did not hide safely");demoSettings.ToolbarVisible=true;demoToolbar.Show();if(!demoToolbar.IsVisible)throw new InvalidOperationException("Toolbar recovery failed");var exitLease=demoToolbar.Suspend();demoToolbar.CloseForExit();exitLease.Dispose();if(demoToolbar.IsVisible)throw new InvalidOperationException("Toolbar reopened after exit");
  var demoShelf=new Shelf(store,_=>{}){ShowActivated=false,Topmost=false};demoShelf.Show();demoShelf.UpdateLayout();Snapshot(demoShelf,Path.Combine(directory,"shelf-"+suffix+".png"));var thumbnail=FindImages(demoShelf).First(item=>item.ToolTip is ToolTip);var tip=(ToolTip)thumbnail.ToolTip;tip.PlacementTarget=thumbnail;tip.IsOpen=true;tip.UpdateLayout();app.Dispatcher.Invoke(()=>{},DispatcherPriority.Loaded);if(tip.Content is not System.Windows.Controls.Image original || original.Source is not BitmapSource originalBitmap || originalBitmap.PixelWidth!=480 || !originalBitmap.IsFrozen)throw new InvalidOperationException("Hover preview must use detached full-resolution source");SnapshotVisual(tip,tip.Background,Path.Combine(directory,"hover-"+suffix+".png"));using(var check=File.Open(own,FileMode.Open,FileAccess.ReadWrite,FileShare.None)){}var hoverClosed=new System.Threading.Tasks.TaskCompletionSource<bool>();RoutedEventHandler onClosed=(_,_)=>hoverClosed.TrySetResult(true);tip.Closed+=onClosed;tip.IsOpen=false;await hoverClosed.Task.WaitAsync(TimeSpan.FromSeconds(2));tip.Closed-=onClosed;report.AppendLine("PASS lazy full-resolution hover and release "+suffix);if(tip.Content is System.Windows.Controls.Image)throw new InvalidOperationException("Hover preview retained full bitmap");demoShelf.Close();
- var prefs=new HostPreferences(demoSettings,demoCommands.Keys){ShowActivated=false};prefs.Show();prefs.UpdateLayout();Snapshot(prefs,Path.Combine(directory,"preferences-"+suffix+".png"));prefs.Close();
- var popup=new CaptureActions(image,(_,_)=>true,()=>{}){ShowActivated=false};popup.Show();popup.UpdateLayout();Snapshot(popup,Path.Combine(directory,"capture-"+suffix+".png"));popup.Close();}
+ var prefs=new HostPreferences(demoSettings,demoCommands.Keys){ShowActivated=false};prefs.Show();prefs.UpdateLayout();Snapshot(prefs,Path.Combine(directory,"preferences-"+suffix+".png"),2);
+ CheckCapturePreview(prefs,directory,suffix);
+ for(int page=1;page<=4;page++)
+ {
+     prefs.SelectTab(page); prefs.UpdateLayout();
+     Snapshot(prefs,Path.Combine(directory,$"preferences-{page}-{suffix}.png"));
+ }
+ if (prefs.ReadDrawing()!=new ScreenMark.Studio.Preferences() || prefs.ReadRecording()!=new ScreenMark.Recording.RecordingController.Options())
+     throw new InvalidOperationException("Settings changed by opening a tab");
+ prefs.Close();
+ var popup=new CaptureActions(image,(_,_)=>true,record:()=>throw new InvalidOperationException("Unexpected recording")){ShowActivated=false};popup.Show();popup.UpdateLayout();Snapshot(popup,Path.Combine(directory,"capture-"+suffix+".png"));
+ popup.ChooseTool("A"); popup.UpdateLayout();
+ Snapshot(popup,Path.Combine(directory,"annotation-"+suffix+".png"));popup.Close();}
  Ui.Chinese=false;report.AppendLine("PASS isolated zh/en toolbar, shelf, preferences and capture layouts; no user actions, hotkeys, registry or clipboard operations");using var studio=new ScreenMark.Studio.StudioController(false);using var recording=new ScreenMark.Recording.RecordingController(false);report.AppendLine($"PASS controllers constructed; Recording.IsBusy={recording.IsBusy}");try{var worker=Path.Combine(AppContext.BaseDirectory,"RecordingWorker","ScreenMark.Recording.Worker.exe");foreach(var name in new[]{"ScreenMark.Recording.Worker.exe","ScreenMark.Recording.Worker.exe.config","ScreenRecorderLib.dll","ScreenRecorderLib.LICENSE.txt"})if(!File.Exists(Path.Combine(Path.GetDirectoryName(worker)!,name)))throw new FileNotFoundException("Missing recording backend: "+name);using var process=System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(worker){WorkingDirectory=Path.GetDirectoryName(worker)!,UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true})!;process.StandardInput.WriteLine("EXIT");process.StandardInput.Flush();if(!process.WaitForExit(5000)){process.Kill(true);throw new TimeoutException("Recording worker exit timeout");}var output=process.StandardOutput.ReadToEnd();var errorText=process.StandardError.ReadToEnd();if(process.ExitCode!=0||output.StartsWith("FAIL"))throw new InvalidOperationException("Worker exit="+process.ExitCode+" "+output+errorText);report.AppendLine("PASS net48 recording worker started/exited without START, no capture/audio");}catch(Exception error){report.AppendLine("FAIL recording worker: "+error);}}catch(Exception error){report.AppendLine("FAIL self-test: "+error);}finally{File.WriteAllText(Path.Combine(directory,"self-test.txt"),report.ToString());window.Close();app.Shutdown(report.ToString().Contains("FAIL")?1:0);}};window.Show();
  }
  static IEnumerable<System.Windows.Controls.Image> FindImages(DependencyObject root){for(int index=0;index<VisualTreeHelper.GetChildrenCount(root);index++){var child=VisualTreeHelper.GetChild(root,index);if(child is System.Windows.Controls.Image picture)yield return picture;foreach(var image in FindImages(child))yield return image;}}
- static void Snapshot(Window window,string path){FrameworkElement visual=window.Content as FrameworkElement??window;SnapshotVisual(visual,window.Background,path);}
- static void SnapshotVisual(FrameworkElement visual,Brush? background,string path){var width=(int)Math.Ceiling(visual.ActualWidth+visual.Margin.Left+visual.Margin.Right);var height=(int)Math.Ceiling(visual.ActualHeight+visual.Margin.Top+visual.Margin.Bottom);if(width<=0||height<=0)throw new InvalidOperationException("Empty test window");var bitmap=new RenderTargetBitmap(width,height,96,96,PixelFormats.Pbgra32);var owned=new DrawingVisual();using(var drawing=owned.RenderOpen()){drawing.DrawRectangle(background??Brushes.Transparent,null,new Rect(0,0,width,height));drawing.DrawRectangle(new VisualBrush(visual){ViewboxUnits=BrushMappingMode.Absolute,Viewbox=new Rect(0,0,width,height),ViewportUnits=BrushMappingMode.Absolute,Viewport=new Rect(0,0,width,height)},null,new Rect(0,0,width,height));}bitmap.Render(owned);var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(bitmap));using var file=File.Create(path);encoder.Save(file);}
+ static void Snapshot(Window window,string path,int scale=1){FrameworkElement visual=window.Content as FrameworkElement??window;SnapshotVisual(visual,window.Background,path,scale);}
+ static void SnapshotVisual(FrameworkElement visual,Brush? background,string path,int scale=1){var width=(int)Math.Ceiling(visual.ActualWidth+visual.Margin.Left+visual.Margin.Right);var height=(int)Math.Ceiling(visual.ActualHeight+visual.Margin.Top+visual.Margin.Bottom);if(width<=0||height<=0)throw new InvalidOperationException("Empty test window");var bitmap=new RenderTargetBitmap(width*scale,height*scale,96*scale,96*scale,PixelFormats.Pbgra32);var owned=new DrawingVisual();using(var drawing=owned.RenderOpen()){drawing.DrawRectangle(background??Brushes.Transparent,null,new Rect(0,0,width,height));drawing.DrawRectangle(new VisualBrush(visual){ViewboxUnits=BrushMappingMode.Absolute,Viewbox=new Rect(0,0,width,height),ViewportUnits=BrushMappingMode.Absolute,Viewport=new Rect(0,0,width,height)},null,new Rect(0,0,width,height));}bitmap.Render(owned);var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(bitmap));using var file=File.Create(path);encoder.Save(file);}
 }

@@ -304,3 +304,32 @@ for (filename, size) in specs {
     }
 }
 print("Generated centered Natural Titanium (2C) iconset in \(outputDir)")
+
+// Optional third argument. Reuse the original artwork at every Windows display scale.
+// ICO uses little-endian offsets followed by independently decodable PNG frames.
+if CommandLine.arguments.count > 3 {
+    let sizes = [16, 20, 24, 32, 40, 48, 64, 96, 128, 256]
+    var directory = Data(), frames = Data()
+    func put<T: FixedWidthInteger>(_ value: T) {
+        withUnsafeBytes(of: value.littleEndian) { directory.append(contentsOf: $0) }
+    }
+    put(UInt16(0))
+    put(UInt16(1))
+    put(UInt16(sizes.count))
+    for size in sizes {
+        let png = NSMutableData()
+        guard let image = renderNaturalTitaniumIcon(size: size),
+              let target = CGImageDestinationCreateWithData(png, UTType.png.identifier as CFString, 1, nil)
+        else { fatalError("Failed to render Windows frame \(size)") }
+        CGImageDestinationAddImage(target, image, nil)
+        guard CGImageDestinationFinalize(target) else { fatalError("Invalid Windows frame") }
+        let dimension = UInt8(truncatingIfNeeded: size)
+        directory.append(contentsOf: [dimension, dimension, 0, 0])
+        put(UInt16(1))
+        put(UInt16(32))
+        put(UInt32(png.length))
+        put(UInt32(6 + sizes.count * 16 + frames.count))
+        frames.append(png as Data)
+    }
+    try (directory + frames).write(to: URL(fileURLWithPath: CommandLine.arguments[3]), options: .atomic)
+}

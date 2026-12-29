@@ -26,6 +26,17 @@ public sealed class RecordingController : IDisposable
     public bool CanStop => IsBusy && recorder != null && !stopping;
     public RecordingController(bool chinese) { this.chinese=chinese; var saved=Preferences.Load(); system=saved.System;microphone=saved.Microphone;cursor=saved.Cursor;fps=new[]{15,30,60}.Contains(saved.Fps)?saved.Fps:30; if (Thread.CurrentThread.GetApartmentState()!=ApartmentState.STA) throw new InvalidOperationException("STA required"); }
     string T(string en,string zh)=>chinese?zh:en;
+    public sealed record Options(bool SystemAudio = true, bool Microphone = false, bool Cursor = true, int Fps = 30);
+    public Options CurrentOptions => new(system, microphone, cursor, fps);
+    public void ApplyOptions(Options value)
+    {
+        dispatcher.VerifyAccess();
+        if (value == CurrentOptions) return;
+        if (IsBusy || options != null) throw new InvalidOperationException(T("Finish recording first.", "请先结束录屏。"));
+        if (value.Fps is not (15 or 30 or 60)) throw new ArgumentOutOfRangeException(nameof(value));
+        new Preferences(value.SystemAudio, value.Microphone, value.Cursor, value.Fps).SaveOrThrow();
+        (system, microphone, cursor, fps) = (value.SystemAudio, value.Microphone, value.Cursor, value.Fps);
+    }
     public void Configure() { dispatcher.VerifyAccess(); if (!IsBusy && options==null) ShowOptions(null); }
     void ShowOptions(Action? start)
     {

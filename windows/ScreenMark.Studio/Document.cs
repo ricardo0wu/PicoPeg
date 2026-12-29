@@ -70,10 +70,14 @@ public static class PrivacyPixels
         }
     }
 }
-public sealed record Preferences(double Width = 4, string Color = "#FFFF4500", double Padding = 48, double Radius = 16, double Shadow = .32, string Background = "#FF4854A8", double Magnification = 2, double SpotlightRadius = 140, double LensSize = 360, double CursorSize = 50, bool ShowControls = true, double HighlighterWidth = 22, double TextFontSize = 28, string PassthroughModifier = "disabled")
+public sealed record Preferences(double Width = 4, string Color = "#FFFF4500", double Padding = 48, double Radius = 16, double Shadow = .32, string Background = "#FF4854A8", double Magnification = 2, double SpotlightRadius = 140, double LensSize = 360, double CursorSize = 50, bool ShowControls = true, double HighlighterWidth = 22, double TextFontSize = 28, string PassthroughModifier = "disabled", int BoardTone = 0, int BoardPattern = 0)
 {
+    internal static readonly string[] BoardColors = ["Black", "White", "#FF16332A", "#FFFFF3D6"];
+    internal static readonly string[] Patterns = ["none", "dots", "grid"];
     public Preferences Validate() => this with
     {
+        BoardTone = Math.Clamp(BoardTone, 0, BoardColors.Length - 1),
+        BoardPattern = Math.Clamp(BoardPattern, 0, Patterns.Length - 1),
         HighlighterWidth = double.IsFinite(HighlighterWidth) ? Math.Clamp(HighlighterWidth, 8, 64) : 22,
         TextFontSize = double.IsFinite(TextFontSize) ? Math.Clamp(TextFontSize, 14, 72) : 28,
         PassthroughModifier = PassthroughModifier == "shift" ? "shift" : "disabled",

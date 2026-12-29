@@ -4,6 +4,8 @@ public sealed class History<T>(T initial)
 {
     readonly Stack<T> undo = new();
     readonly Stack<T> redo = new();
+    public bool CanUndo => undo.Count != 0;
+    public bool CanRedo => redo.Count != 0;
     public T Current
     {
         get;

@@ -13,6 +13,7 @@ public sealed class App : System.Windows.Application
 {
     readonly Mutex singleton = new(false, "Local\\ScreenMark.Windows" + (DataPaths.IsolatedRoot is {} isolated ? "."+Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(isolated.ToUpperInvariant()))) : ""));
     System.Windows.Forms.NotifyIcon? tray;
+    System.Drawing.Icon? trayIcon;
     readonly Dictionary<string,Hotkey> hotkeys=new();
     readonly Dictionary<string,Action> commands=new();
     ScreenMark.Core.Settings settings = new();
@@ -27,6 +28,7 @@ public sealed class App : System.Windows.Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        Resources[typeof(ToolTip)] = PicoTheme.Style("Hint");
         if(e.Args.Length==2 && e.Args[0]=="--self-test"){ShutdownMode=ShutdownMode.OnExplicitShutdown;SelfTest.Run(this,Path.GetFullPath(e.Args[1]));return;}
         bool lifecycle=e.Args.Length==2&&e.Args[0]=="--lifecycle-test";
         if(lifecycle){directory=Path.GetFullPath(e.Args[1]);}
@@ -48,7 +50,7 @@ public sealed class App : System.Windows.Application
         foreach(var command in new[]{"sizeUp","sizeDown","toggleControls","togglePassthrough"}){var key=command;commands[key]=()=>ExecutePresentationCommand(key);}
         foreach(var binding in (lifecycle?new Dictionary<string,ScreenMark.Core.Shortcut>():settings.Shortcuts)){if(commands.TryGetValue(binding.Key,out var command))try{hotkeys[binding.Key]=new(binding.Value.Modifiers,binding.Value.Key,command);}catch(Exception error){System.Windows.MessageBox.Show(binding.Key+": "+error.Message);}}
         if(!lifecycle)escape=new(()=>new[]{"highlight","laser","spotlight","magnifier","whiteboard","guide","draw","keystrokes"}.Any(studio.IsActive),()=>studio.DismissTop());
-        toolbar=new(settings,commands,key=>new[]{"draw","highlight","laser","spotlight","magnifier","whiteboard","guide","keystrokes"}.Contains(key)&&studio.IsActive(key),()=>recording.IsBusy,()=>ScreenMark.Core.AtomicJson.Write(SettingsPath,settings),ExecutePresentationCommand,studio.DismissTop);if(settings.ToolbarVisible)toolbar.Show();
+        toolbar=new(settings,commands,key=>new[]{"draw","highlight","laser","spotlight","magnifier","whiteboard","guide","keystrokes"}.Contains(key)&&studio.IsActive(key),()=>recording.IsBusy,()=>ScreenMark.Core.AtomicJson.Write(SettingsPath,settings),ExecutePresentationCommand,studio.DismissTop,studio);if(settings.ToolbarVisible)toolbar.Show();
         var menu = new System.Windows.Forms.ContextMenuStrip();
         void InvokeCommand(Action action)
         {
@@ -86,9 +88,9 @@ public sealed class App : System.Windows.Application
         var togglePinsItem = Add(chinese ? "显示/隐藏贴图" : "Show/hide pins",()=>{foreach(var pin in pins){if(pin.IsVisible)pin.Hide();else pin.Show();}});
         Add(chinese ? "晾衣架" : "Clothesline", ShowShelf);
         var stopItem = Add(chinese ? "停止录制" : "Stop recording", () => recording.Stop());
-        Add(chinese ? "演示设置" : "Presentation settings", () => studio.Configure());
-        var recordSettingsItem = Add(chinese ? "录屏设置" : "Recording settings", () => recording.Configure());
-        Add(chinese ? "快捷键设置" : "Shortcut settings", ConfigureHost);
+        Add(chinese ? "演示设置" : "Presentation settings", () => ConfigureSection(1));
+        var recordSettingsItem = Add(chinese ? "录屏设置" : "Recording settings", ConfigureHost);
+        Add(chinese ? "快捷键设置" : "Shortcut settings", () => ConfigureSection(4));
         Add(chinese ? "显示/隐藏工具条" : "Show/hide toolbar",ToggleToolbar);
         Add(chinese ? "退出" : "Quit", Quit);
         menu.Opening += (_, _) =>
@@ -103,8 +105,22 @@ public sealed class App : System.Windows.Application
             closePinsItem.Enabled = togglePinsItem.Enabled = pins.Count > 0;
             restorePinItem.Enabled = lastPin != null;
         };
-        tray = new() { Text = "PicoPeg", Icon = System.Drawing.SystemIcons.Application, ContextMenuStrip = menu, Visible = true };
+        trayIcon = LoadTrayIcon();
+        tray = new() { Text = Ui.T("PicoPeg 小木夹", "PicoPeg"), Icon = trayIcon, ContextMenuStrip = menu, Visible = true };
+        tray.DoubleClick += (_, _) => Dispatcher.Invoke(() =>
+        {
+            if (!settings.ToolbarVisible) ToggleToolbar();
+            else toolbar?.ReturnToScreen();
+        });
         if(lifecycle)Dispatcher.BeginInvoke(new Action(()=>LifecycleTest(directory)));
+    }
+
+    internal static System.Drawing.Icon LoadTrayIcon()
+    {
+        using var icons = typeof(App).Assembly.GetManifestResourceStream("PicoPeg.ico")
+            ?? throw new InvalidDataException("Missing PicoPeg.ico");
+        using var icon = new System.Drawing.Icon(icons, System.Windows.Forms.SystemInformation.SmallIconSize);
+        return (System.Drawing.Icon)icon.Clone();
     }
 
     void ToggleEffect(string key)
@@ -129,8 +145,8 @@ public sealed class App : System.Windows.Application
         for(int round=0;round<3;round++){
             commands["clothesline"]();shelf!.Close();
             foreach(var action in new[]{"pin","hang"}){
-                var popup=new CaptureActions(image,HandleOutput,()=>studio!.EditWithResult(image,HandleOutput));popup.Show();popup.Activate();await System.Threading.Tasks.Task.Delay(150);
-                var panel=(StackPanel)popup.Content;var bar=(WrapPanel)panel.Children[1];var button=bar.Children.OfType<Button>().Single(b=>(string)b.Content==Ui.Action(action));
+                var popup=new CaptureActions(image,HandleOutput);popup.Show();popup.Activate();await System.Threading.Tasks.Task.Delay(150);
+                var button=popup.ActionButton(action);
                 button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await System.Threading.Tasks.Task.Delay(150);
                 if(action=="pin"&&!pins.Any(p=>p.IsVisible))throw new InvalidOperationException("Pin missing");
                 if(action=="hang"&&shelf?.IsVisible!=true)throw new InvalidOperationException("Shelf missing");
@@ -170,6 +186,11 @@ public sealed class App : System.Windows.Application
     {
         captureDelay.Stop();
         if (quitting) return false;
+        if (Windows.OfType<CaptureActions>().FirstOrDefault() is { } capture)
+        {
+            if (capture.IsVisible) capture.Activate();
+            return false;
+        }
         if (Windows.OfType<Selection>().FirstOrDefault(window => window.IsVisible) is not { } active) return true;
         active.Activate();
         return false;
@@ -178,13 +199,22 @@ public sealed class App : System.Windows.Application
     void StartRecording(System.Drawing.Rectangle region){if(recording!.IsBusy || !BeginSelectionRequest())return;var hidden=toolbar?.Suspend();try{recording.Start(region,RecordingDirectory,path=>{try{RecordingCompleted(path);}finally{hidden?.Dispose();}},error=>{hidden?.Dispose();System.Windows.MessageBox.Show(error,"PicoPeg");},()=>hidden?.Dispose());}catch{hidden?.Dispose();throw;}}
     string RecordingDirectory => DataPaths.OutputDirectory(settings.RecordingDirectory);
     void RecordingCompleted(string path) {try{store ??= new(directory);store.Add(path);if(!quitting)ShowShelf();var files=new System.Collections.Specialized.StringCollection{path};if(settings.RecordingAutoCopy)System.Windows.Clipboard.SetFileDropList(files);}catch(Exception error){System.Windows.MessageBox.Show(error.Message,"PicoPeg");}}
-    void ConfigureHost() {
+    void ConfigureHost() => ConfigureSection(0);
+    void ConfigureSection(int tab) {
+        if (Windows.OfType<HostPreferences>().FirstOrDefault() is { } existing)
+        {
+            existing.SelectTab(tab); existing.Activate(); return;
+        }
         bool registered;
         try { registered=LoginStartup.Enabled(); }
         catch(Exception error) { System.Windows.MessageBox.Show(error.Message,"PicoPeg");return; }
         settings.LaunchAtLogin=registered;
-        var window=new HostPreferences(settings,commands.Keys);var command=window.Command;var key=window.Key;var startup=window.Startup;var language=window.LanguageChoice;var visible=window.Toolbar;var save=window.Save;
+        var initialDrawing = studio!.CurrentPreferences;
+        var initialRecording = recording!.CurrentOptions;
+        var window=new HostPreferences(settings,commands.Keys,initialDrawing,initialRecording,tab);var command=window.Command;var key=window.Key;var startup=window.Startup;var language=window.LanguageChoice;var visible=window.Toolbar;var save=window.Save;
         save.Click+=(_,_)=>{var id=(string)command.SelectedValue;var old=settings.Shortcuts.GetValueOrDefault(id);var hadOld=settings.Shortcuts.ContainsKey(id);var original=System.Text.Json.JsonSerializer.Serialize(settings);bool saved=false;try{
+            var nextDrawing = window.ReadDrawing();
+            var nextRecording = window.ReadRecording();
             ScreenMark.Core.Shortcut? next=string.IsNullOrWhiteSpace(key.Text)?null:ScreenMark.Core.Shortcut.Parse(key.Text);
             if(next!=null && settings.Shortcuts.Any(pair=>pair.Key!=id && pair.Value==next.Value))throw new InvalidOperationException(Ui.T("快捷键重复","Duplicate shortcut"));
             if(hotkeys.Remove(id,out var previous))previous.Dispose();
@@ -194,9 +224,15 @@ public sealed class App : System.Windows.Application
             DataPaths.OutputDirectory(settings.ScreenshotDirectory);
             DataPaths.OutputDirectory(settings.RecordingDirectory);
             ScreenMark.Core.AtomicJson.Write(SettingsPath,settings);saved=true;
+            if (initialDrawing != nextDrawing) studio.ApplyPreferences(nextDrawing);
+            if (initialRecording != nextRecording) recording.ApplyOptions(nextRecording);
             if (registered != settings.LaunchAtLogin) LoginStartup.Set(settings.LaunchAtLogin);
             window.Close();
-        }catch(Exception error){var restored=System.Text.Json.JsonSerializer.Deserialize<ScreenMark.Core.Settings>(original)!;foreach(var property in typeof(ScreenMark.Core.Settings).GetProperties())if(property.CanWrite)property.SetValue(settings,property.GetValue(restored));toolbar?.ApplyVisibility(settings.ToolbarVisible);if(hotkeys.Remove(id,out var failed))failed.Dispose();try{if(hadOld)hotkeys[id]=new(old.Modifiers,old.Key,commands[id]);if(saved)ScreenMark.Core.AtomicJson.Write(SettingsPath,settings);}catch(Exception rollback){System.Windows.MessageBox.Show(rollback.Message,"PicoPeg restore");}System.Windows.MessageBox.Show(error.Message,"PicoPeg");}};window.ShowDialog();
+        }catch(Exception error){var restored=System.Text.Json.JsonSerializer.Deserialize<ScreenMark.Core.Settings>(original)!;foreach(var property in typeof(ScreenMark.Core.Settings).GetProperties())if(property.CanWrite)property.SetValue(settings,property.GetValue(restored));toolbar?.ApplyVisibility(settings.ToolbarVisible);if(hotkeys.Remove(id,out var failed))failed.Dispose();try{if(hadOld)hotkeys[id]=new(old.Modifiers,old.Key,commands[id]);if(saved) {
+            ScreenMark.Core.AtomicJson.Write(SettingsPath,settings);
+            if(studio.CurrentPreferences != initialDrawing) studio.ApplyPreferences(initialDrawing);
+            if(recording.CurrentOptions != initialRecording) recording.ApplyOptions(initialRecording);
+        }}catch(Exception rollback){System.Windows.MessageBox.Show(rollback.Message,"PicoPeg restore");}System.Windows.MessageBox.Show(error.Message,"PicoPeg");}};window.ShowDialog();
     }
     ScreenMark.Core.Store? store;
     Shelf? shelf;
@@ -228,7 +264,15 @@ public sealed class App : System.Windows.Application
         using var stream = new MemoryStream(); bitmap.Save(stream, System.Drawing.Imaging.ImageFormat.Png); stream.Position = 0;
         var image = new BitmapImage(); image.BeginInit(); image.CacheOption = BitmapCacheOption.OnLoad; image.StreamSource = stream; image.EndInit(); image.Freeze();
         if(settings.AutoSaveScreenshots){try{var folder=DataPaths.OutputDirectory(settings.ScreenshotDirectory);Directory.CreateDirectory(folder);OutputFiles.Save(image,Path.Combine(folder,"PicoPeg-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+"-"+Guid.NewGuid().ToString("N")+".png"));}catch(Exception error){System.Windows.MessageBox.Show(error.Message,"PicoPeg");}}
-        if(settings.AutoEditCapture)studio!.EditWithResult(image,HandleOutput);else new CaptureActions(image,HandleOutput,()=>studio!.EditWithResult(image,HandleOutput)).Show();
+        var popup = new CaptureActions(image, HandleOutput, bounds, studio,
+            recording!.IsBusy ? null : () => StartRecording(bounds), settings.AutoEditCapture);
+        // Keep floating tools out of the editor, including during Save As and retry.
+        var hideBar = toolbar?.Suspend();
+        var hideEffects = studio.SuspendForCapture();
+        void Restore() { hideEffects.Dispose(); hideBar?.Dispose(); }
+        popup.Closed += (_, _) => Restore();
+        try { popup.Show(); popup.Activate(); }
+        catch { Restore(); throw; }
     }
     readonly List<Pin> pins = new();
     BitmapSource? lastPin;
@@ -243,5 +287,5 @@ public sealed class App : System.Windows.Application
 
         return false;
     }
-    protected override void OnExit(ExitEventArgs e) { toolbar?.CloseForExit(); escape?.Dispose(); foreach(var key in hotkeys.Values)key.Dispose(); tray?.Dispose(); recording?.Dispose(); studio?.Dispose(); singleton.Dispose(); base.OnExit(e); }
+    protected override void OnExit(ExitEventArgs e) { toolbar?.CloseForExit(); escape?.Dispose(); foreach(var key in hotkeys.Values)key.Dispose(); tray?.Dispose(); trayIcon?.Dispose(); recording?.Dispose(); studio?.Dispose(); singleton.Dispose(); base.OnExit(e); }
 }
