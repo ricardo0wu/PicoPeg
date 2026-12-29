@@ -10,7 +10,7 @@
 
 ScreenMark lets you annotate the screen, pin screenshots, and record a region on macOS and [Windows](windows/docs/README.md). Both versions support **English and Simplified Chinese**. This guide covers the macOS menu bar app, built with **Swift 6, AppKit, CoreGraphics, SwiftUI, and ScreenCaptureKit**.
 
-**[v1.2.4](https://github.com/ricardo0wu/ScreenMark/releases/tag/v1.2.4) · Text editing shortcuts**  Select all, cut, copy, paste, undo and redo text on macOS and Windows. Undo stays within the active text annotation.
+**[v1.2.5](https://github.com/ricardo0wu/ScreenMark/releases/tag/v1.2.5) · Capture, annotation and recording fixes**  Cancel a save and keep editing the same screenshot. On Mac, toolbar undo and redo follow the active text box. On Windows, quitting from the tray waits for the recording to finish saving.
 
 ![ScreenMark screen annotation with floating capsule toolbar, arrows, frosted multiline text, and Esc click-through](docs/images/en/hero-annotation.png)
 
@@ -115,6 +115,7 @@ Each press of `Esc` dismisses one layer, in order from the shortcuts guide to th
 | `S` / `X` (or `⌘S`) | Full-screen copy capture / Adjustable region capture |
 | `W` / `/` | Toggle whiteboard / Open usage guide & shortcuts cheatsheet |
 | `⌘A` / `⌘X` / `⌘C` / `⌘V` | Select all / cut / copy / paste text. Ctrl also works in place of ⌘. |
+| `⌘⇧V` / `Ctrl+Shift+V` | Paste plain text |
 | `⌘Z` / `⌘⇧Z` | Undo / redo text edits. `Ctrl+Z` / `Ctrl+Y` also work. |
 | `⌘Z` / `⌘⇧Z` / `⌫` | Undo / Redo / Delete selection or clear canvas |
 
@@ -124,9 +125,9 @@ Each press of `Esc` dismisses one layer, in order from the shortcuts guide to th
 
 ### Option 1: Download Prebuilt Release (Recommended)
 
-**Windows 10 22H2 / 11 x64** · Download the [**installer**](https://github.com/ricardo0wu/ScreenMark/releases/download/v1.2.4/ScreenMark-v1.2.4-Windows-x64-Setup.exe) or [**portable ZIP**](https://github.com/ricardo0wu/ScreenMark/releases/download/v1.2.4/ScreenMark-v1.2.4-Windows-x64.zip). Quit the previous version from the system tray first. For the portable version, extract the entire archive and run `ScreenMark.exe`. [Windows guide](windows/docs/README.md) · [SHA-256 checksums](https://github.com/ricardo0wu/ScreenMark/releases/download/v1.2.4/SHA256SUMS.txt)
+**Windows 10 22H2 / 11 x64** · Download the [**installer**](https://github.com/ricardo0wu/ScreenMark/releases/download/v1.2.5/ScreenMark-v1.2.5-Windows-x64-Setup.exe) or [**portable ZIP**](https://github.com/ricardo0wu/ScreenMark/releases/download/v1.2.5/ScreenMark-v1.2.5-Windows-x64.zip). Quit the previous version from the system tray first. For the portable version, extract the entire archive and run `ScreenMark.exe`. [Windows guide](windows/docs/README.md) · [SHA-256 checksums](https://github.com/ricardo0wu/ScreenMark/releases/download/v1.2.5/SHA256SUMS.txt)
 
-Download the [**DMG**](https://github.com/ricardo0wu/ScreenMark/releases/download/v1.2.4/ScreenMark-v1.2.4-macOS-arm64.dmg) or [**ZIP**](https://github.com/ricardo0wu/ScreenMark/releases/download/v1.2.4/ScreenMark-v1.2.4-macOS-arm64.zip) for [v1.2.4](https://github.com/ricardo0wu/ScreenMark/releases/tag/v1.2.4) on Apple silicon. Intel Mac users can build from source.
+Download the [**DMG**](https://github.com/ricardo0wu/ScreenMark/releases/download/v1.2.5/ScreenMark-v1.2.5-macOS-arm64.dmg) or [**ZIP**](https://github.com/ricardo0wu/ScreenMark/releases/download/v1.2.5/ScreenMark-v1.2.5-macOS-arm64.zip) for [v1.2.5](https://github.com/ricardo0wu/ScreenMark/releases/tag/v1.2.5) on Apple silicon. Intel Mac users can build from source.
 
 1. Open the DMG or unzip the ZIP, then drag `ScreenMark.app` into `/Applications`.
 2. Because the prebuilt bundle uses local ad-hoc signing (not notarized with an Apple Developer ID), if macOS warns that the developer cannot be verified or the app is damaged on first launch, remove the quarantine attribute once in Terminal:
