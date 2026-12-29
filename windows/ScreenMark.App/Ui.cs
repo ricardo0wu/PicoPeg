@@ -26,5 +26,5 @@ static class Ui {
  "⧉"=>"M7,2 L21,2 21,17 7,17 Z M3,7 L3,22 16,22",
  "⌃"=>"M3,16 L12,7 21,16", "⌫"=>"M7,6 L22,6 22,19 7,19 1,12 Z M11,9 L18,16 M11,16 L18,9", "←"=>"M20,12 L3,12 10,5 M3,12 L10,19", _=>null};
  if(path==null)return new TextBlock{Text=icon,Foreground=color??Brushes.White,FontSize=17};var pen=new Pen(color??Brushes.White,1.7){StartLineCap=PenLineCap.Round,EndLineCap=PenLineCap.Round,LineJoin=PenLineJoin.Round};return new Image{Source=new DrawingImage(new GeometryDrawing(icon=="●"?Brushes.IndianRed:null,pen,Geometry.Parse(path))),Width=18,Height=18,Stretch=Stretch.Uniform};}
- public static Button Icon(string icon,string hint,System.Action action){var b=new Button{Content=Symbol(icon),ToolTip=hint,Width=32,Height=30,Margin=new Thickness(2),Background=Brushes.Transparent,Foreground=Brushes.White,BorderThickness=new Thickness(0),FontSize=17};b.Click+=(_,_)=>{try{action();}catch(System.Exception error){MessageBox.Show(error.Message,"ScreenMark");}};return b;}
+ public static Button Icon(string icon,string hint,System.Action action){var b=new Button{Content=Symbol(icon),ToolTip=hint,Width=32,Height=30,Margin=new Thickness(2),Background=Brushes.Transparent,Foreground=Brushes.White,BorderThickness=new Thickness(0),FontSize=17};b.Click+=(_,_)=>{try{action();}catch(System.Exception error){MessageBox.Show(error.Message,"PicoPeg");}};return b;}
 }

@@ -13,7 +13,7 @@ internal sealed class NativeBackend : IDisposable
     {
         this.dispatcher=dispatcher;
         var exe=Path.Combine(AppContext.BaseDirectory,"RecordingWorker","ScreenMark.Recording.Worker.exe");
-        if(!File.Exists(exe))throw new FileNotFoundException("Recording worker is missing; reinstall ScreenMark.");
+        if(!File.Exists(exe))throw new FileNotFoundException("Recording worker is missing; reinstall PicoPeg.");
         BackendDependencies.Validate();
         process=new Process { StartInfo=new ProcessStartInfo(exe) { UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true,WorkingDirectory=Path.GetDirectoryName(exe)! },EnableRaisingEvents=true };
         process.Exited+=(_,_)=>dispatcher.BeginInvoke(()=>Failed?.Invoke("Recording worker exited before completion."));

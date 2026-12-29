@@ -65,8 +65,8 @@
 "text_input.placeholder" = "输入文字…";
 
 /* Menu Bar */
-"menubar.tooltip.active" = "ScreenMark（运行中）";
-"menubar.tooltip.idle" = "ScreenMark 屏幕标注";
+"menubar.tooltip.active" = "PicoPeg（运行中）";
+"menubar.tooltip.idle" = "PicoPeg 屏幕标注";
 "menubar.stop_annotate" = "结束屏幕标注";
 "menubar.start_annotate" = "开始屏幕标注";
 "menubar.clean_annotate" = "纯净标注（隐藏控制条）";
@@ -89,10 +89,10 @@
 "menubar.shortcuts_guide" = "使用指南与快捷键速查";
 "menubar.language" = "语言 / Language";
 "menubar.preferences" = "偏好设置…";
-"menubar.quit" = "退出 ScreenMark";
+"menubar.quit" = "退出 PicoPeg";
 
 /* Status Banners & Windows */
-"preferences.window.title" = "ScreenMark 设置";
+"preferences.window.title" = "PicoPeg 设置";
 "banner.zoom_permission_required" = "放大镜需要「录屏与系统录音」权限，可在「设置 → 通用」中开启";
 "banner.pass_through_enabled" = "已开启穿透模式（可直接操作底层页面 · 再按 Esc 恢复绘制）";
 "banner.pass_through_disabled" = "已恢复屏幕标注绘制（按 Esc 可切换穿透模式）";
@@ -131,10 +131,10 @@
 "banner.no_closed_pins" = "暂无可恢复的已关闭悬浮截图";
 "banner.shortcuts_reset" = "已恢复默认快捷键";
 "banner.login_item_failed" = "未能更改登录启动设置。%@";
-"banner.relaunch_failed" = "未能重新启动 ScreenMark。%@";
+"banner.relaunch_failed" = "未能重新启动 PicoPeg。%@";
 
 /* Errors */
-"error.screenshot.permission_required" = "录屏权限未生效：请在「偏好设置 → 通用」点「重置并重新授权」，勾选后重启 ScreenMark";
+"error.screenshot.permission_required" = "录屏权限未生效：请在「偏好设置 → 通用」点「重置并重新授权」，勾选后重启 PicoPeg";
 "error.screenshot.capture_failed" = "截屏失败（%@）";
 "error.screenshot.crop_out_of_bounds" = "框选区域无效，请重新框选";
 "error.screenshot.encode_failed" = "截图 PNG 编码失败";
@@ -243,7 +243,7 @@
 "pin.tooltip.close" = "关闭悬浮截图（Esc / ⌘W）";
 
 /* Shortcuts Cheatsheet */
-"shortcuts.title" = "ScreenMark 使用指南与快捷键速查";
+"shortcuts.title" = "PicoPeg 小木夹 · 快捷键速查";
 "shortcuts.close" = "关闭";
 "shortcuts.workflow_header" = "桌面标注 → 框选截图 → 悬浮贴图 → 挂回晾衣架";
 "shortcuts.workflow.step1.title" = "1. 桌面标注";
@@ -294,7 +294,7 @@
 
 "prefs.general.section_behavior" = "常规行为";
 "prefs.general.language" = "界面语言";
-"prefs.general.launch_at_login" = "开机自动启动 ScreenMark";
+"prefs.general.launch_at_login" = "开机自动启动 PicoPeg";
 "prefs.general.show_toolbar" = "进入标注时默认显示顶部悬浮工具条";
 "prefs.general.auto_finish_after_region" = "框选截图完成后自动退出标注并清空画布";
 "prefs.general.clear_on_exit" = "手动退出屏幕标注时自动清空画布内容";
@@ -316,13 +316,13 @@
 "prefs.general.screen_recording_desc" = "用于框选截图、全屏截图、框选区域录屏（MP4）与放大镜。版本更新后如已勾选仍提示无权限，请点右侧「重置并重新授权」。";
 "prefs.general.reset_and_reauthorize" = "重置并重新授权";
 "prefs.general.reset_permission_title" = "重置屏幕录制权限？";
-"prefs.general.reset_permission_message" = "此操作会清除 ScreenMark 的屏幕录制授权。需要在系统设置中重新允许，才能继续截图和录屏。";
+"prefs.general.reset_permission_message" = "此操作会清除 PicoPeg 的屏幕录制授权。需要在系统设置中重新允许，才能继续截图和录屏。";
 "prefs.general.granted" = "已授权";
 "prefs.general.open_system_settings" = "前往系统设置";
 "prefs.general.accessibility_title" = "辅助功能（可选）";
 "prefs.general.accessibility_desc" = "用于在操作其他应用时显示鼠标点击波纹及 Fn 临时穿透。";
 "prefs.general.refresh_permissions" = "刷新权限状态";
-"prefs.general.relaunch_app" = "重启 ScreenMark 使权限生效";
+"prefs.general.relaunch_app" = "重启 PicoPeg 使权限生效";
 
 "prefs.annotate.section_colors" = "色彩与渐变";
 "prefs.annotate.favorite_colors" = "常用颜色（数字键 1–5）";
@@ -426,7 +426,7 @@
 "recording.banner.copy_failed" = "未能复制视频，请确认文件仍在原位置。";
 "recording.banner.saved_copy_failed" = "录屏已保存，但未能复制到剪贴板。";
 "recording.banner.missing" = "未找到录屏文件。";
-"recording.banner.quit_guard" = "录屏尚未保存，请先停止并保存，再退出 ScreenMark。";
+"recording.banner.quit_guard" = "录屏尚未保存，请先停止并保存，再退出 PicoPeg。";
 "recording.banner.move_failed" = "录屏区域移动失败，请检查选区。";
 "recording.banner.failed" = "录屏失败：%@";
 "recording.banner.discarded" = "录屏已丢弃";

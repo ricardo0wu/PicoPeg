@@ -43,7 +43,7 @@ private func runRecordingSelfCheckIfRequested() -> Bool {
 }
 
 @MainActor
-func bootstrapScreenMark() {
+func bootstrapPicoPeg() {
     if runRecordingSelfCheckIfRequested() {
         return
     }
@@ -56,4 +56,4 @@ func bootstrapScreenMark() {
     }
 }
 
-bootstrapScreenMark()
+bootstrapPicoPeg()

@@ -33,7 +33,7 @@ sealed class MainToolbar : Window
         Func<bool> busy, Action save, Func<string, bool>? execute = null, Func<bool>? dismiss = null)
     {
         this.settings = settings; this.busy = busy; this.active = active; this.save = save;
-        Title = "ScreenMark"; WindowStyle = WindowStyle.None; AllowsTransparency = true;
+        Title = "PicoPeg"; WindowStyle = WindowStyle.None; AllowsTransparency = true;
         Background = Brushes.Transparent; Topmost = true; ShowInTaskbar = false; ShowActivated = false;
         ResizeMode = ResizeMode.NoResize; SizeToContent = SizeToContent.WidthAndHeight;
         var anchor = settings.ToolbarX is double x && settings.ToolbarY is double y
@@ -112,7 +112,7 @@ sealed class MainToolbar : Window
         };
     }
     string Hint(string key) => Ui.Hint(key) + (settings.Shortcuts.TryGetValue(key, out var binding) ? " · " + binding : "");
-    void SaveSafely() { try { save(); } catch (Exception error) { System.Windows.MessageBox.Show(error.Message, "ScreenMark"); } }
+    void SaveSafely() { try { save(); } catch (Exception error) { System.Windows.MessageBox.Show(error.Message, "PicoPeg"); } }
     void FitWidth(System.Drawing.Rectangle area, double scale) => row.MaxWidth = Math.Max(160, area.Width / scale - 20);
     void Position(System.Drawing.Rectangle area, double x, double y)
     {

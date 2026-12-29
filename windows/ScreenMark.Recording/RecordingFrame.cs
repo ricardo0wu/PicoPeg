@@ -29,7 +29,7 @@ internal sealed class RecordingFrame : Window
         this.region=region;this.changed=changed;
         WindowStyle=WindowStyle.None;AllowsTransparency=true;Background=Brushes.Transparent;Topmost=true;ShowInTaskbar=false;IsHitTestVisible=false;
         Content=new Border { BorderBrush=Brushes.OrangeRed,BorderThickness=new Thickness(2) };
-        handle=new Window { WindowStyle=WindowStyle.None,AllowsTransparency=true,Background=Brushes.DarkSlateGray,Topmost=true,ShowInTaskbar=false,Width=90,Height=24,Content=new TextBlock { Text="↔ ScreenMark",Foreground=Brushes.White,HorizontalAlignment=HorizontalAlignment.Center } };
+        handle=new Window { WindowStyle=WindowStyle.None,AllowsTransparency=true,Background=Brushes.DarkSlateGray,Topmost=true,ShowInTaskbar=false,Width=90,Height=24,Content=new TextBlock { Text="↔ PicoPeg",Foreground=Brushes.White,HorizontalAlignment=HorizontalAlignment.Center } };
         SourceInitialized+=(_,_)=>{ Watch(this); Exclude(this);var h=new WindowInteropHelper(this).Handle; var style=GetWindowLong(h,-20);SetWindowLong(h,-20,style|0x20|0x80000|0x08000000);Place(); };
         handle.SourceInitialized+=(_,_)=>{Exclude(handle);Watch(handle);};
         timer=new DispatcherTimer(TimeSpan.FromMilliseconds(33),DispatcherPriority.Render,(_,_)=>Update(),Dispatcher);

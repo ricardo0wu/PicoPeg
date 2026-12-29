@@ -293,7 +293,7 @@ public final class ScreenshotService {
             let excludedApps = content.applications.filter { $0.processID == ownPID }
             filter = SCContentFilter(display: display, excludingApplications: excludedApps, exceptingWindows: [])
         } else {
-            // Exclude only ScreenMark overlays/toolbars so existing PinnedScreenshotPanels remain visible!
+            // Exclude only PicoPeg overlays/toolbars so existing PinnedScreenshotPanels remain visible!
             let excludedWindows = content.windows.filter { excludedWindowNumbers.contains(Int($0.windowID)) }
             filter = SCContentFilter(display: display, excludingWindows: excludedWindows)
         }
@@ -532,7 +532,7 @@ public final class ScreenshotService {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             let formatter = DateFormatter()
             formatter.dateFormat = "yyyy-MM-dd_HH-mm-ss"
-            let name = "ScreenMark_\(kind)_\(formatter.string(from: Date()))"
+            let name = "\(AppBrand.name)_\(kind)_\(formatter.string(from: Date()))"
             var index = 1
             while true {
                 let suffix = index == 1 ? "" : "_\(index)"

@@ -2,10 +2,10 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-APP_BUNDLE="${1:-$ROOT_DIR/build/ScreenMark.app}"
+APP_BUNDLE="${1:-$ROOT_DIR/build/PicoPeg.app}"
 VERSION="$(tr -d '[:space:]' < "$ROOT_DIR/VERSION" 2>/dev/null || echo "1.0.0")"
 DMG_DIR="$ROOT_DIR/build"
-DMG_NAME="ScreenMark-${VERSION}.dmg"
+DMG_NAME="PicoPeg-${VERSION}.dmg"
 DMG_PATH="$DMG_DIR/$DMG_NAME"
 STAGE="$DMG_DIR/dmg-stage"
 
@@ -16,7 +16,7 @@ ln -s /Applications "$STAGE/Applications"
 
 if command -v create-dmg >/dev/null 2>&1; then
   create-dmg \
-    --volname "ScreenMark" \
+    --volname "PicoPeg" \
     --window-pos 200 120 \
     --window-size 640 420 \
     --icon-size 96 \
@@ -25,7 +25,7 @@ if command -v create-dmg >/dev/null 2>&1; then
     "$STAGE"
 else
   echo "[create-dmg] create-dmg not found — using hdiutil fallback"
-  hdiutil create -volname "ScreenMark" -srcfolder "$STAGE" -ov -format UDZO "$DMG_PATH"
+  hdiutil create -volname "PicoPeg" -srcfolder "$STAGE" -ov -format UDZO "$DMG_PATH"
 fi
 
 rm -rf "$STAGE"

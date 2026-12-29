@@ -2,13 +2,13 @@
 set -euo pipefail
 # Sparkle 2 appcast generator stub.
 # Owner credentials required: SPARKLE_PRIVATE_KEY, generate with Sparkle generate_keys.
-# Usage: ./scripts/generate-appcast.sh build/ScreenMark.app
+# Usage: ./scripts/generate-appcast.sh build/PicoPeg.app
 #
 # Placeholder feed URL baked into Info.plist:
-# https://github.com/ricardo0wu/ScreenMark/releases/latest/download/appcast.xml
+# https://github.com/ricardo0wu/PicoPeg/releases/latest/download/appcast.xml
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-APP_BUNDLE="${1:-$ROOT_DIR/build/ScreenMark.app}"
+APP_BUNDLE="${1:-$ROOT_DIR/build/PicoPeg.app}"
 VERSION="$(tr -d '[:space:]' < "$ROOT_DIR/VERSION")"
 OUT="$ROOT_DIR/build/appcast.xml"
 
@@ -26,14 +26,14 @@ cat > "$OUT" <<EOF
 <?xml version="1.0" encoding="utf-8"?>
 <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
   <channel>
-    <title>ScreenMark</title>
+    <title>PicoPeg</title>
     <item>
-      <title>ScreenMark ${VERSION}</title>
+      <title>PicoPeg ${VERSION}</title>
       <sparkle:version>${BUILD}</sparkle:version>
       <sparkle:shortVersionString>${VERSION}</sparkle:shortVersionString>
-      <description><![CDATA[ScreenMark ${VERSION} release. Replace enclosure URL after uploading DMG.]]></description>
+      <description><![CDATA[PicoPeg ${VERSION} release. Replace enclosure URL after uploading DMG.]]></description>
       <pubDate>$(date -u +"%a, %d %b %Y %H:%M:%S +0000")</pubDate>
-      <enclosure url="https://github.com/ricardo0wu/ScreenMark/releases/download/v${VERSION}/ScreenMark-${VERSION}.dmg"
+      <enclosure url="https://github.com/ricardo0wu/PicoPeg/releases/download/v${VERSION}/PicoPeg-v${VERSION}-macOS-arm64.dmg"
                  sparkle:version="${BUILD}"
                  sparkle:shortVersionString="${VERSION}"
                  length="0"

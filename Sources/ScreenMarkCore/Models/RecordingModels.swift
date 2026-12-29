@@ -184,7 +184,7 @@ public enum RecordingOutputNaming: Sendable {
         let h = comps.hour ?? 0
         let mi = comps.minute ?? 0
         let s = comps.second ?? 0
-        return String(format: "ScreenMark_Rec_%04d%02d%02d_%02d%02d%02d.mp4", y, mo, d, h, mi, s)
+        return String(format: "\(AppBrand.name)_Rec_%04d%02d%02d_%02d%02d%02d.mp4", y, mo, d, h, mi, s)
     }
 
     public static func resolveUniqueURL(in directory: URL, baseFilename: String, fileManager: FileManager = .default) -> URL {

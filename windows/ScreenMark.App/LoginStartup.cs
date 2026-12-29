@@ -8,8 +8,9 @@ namespace ScreenMark.App;
 internal static class LoginStartup
 {
     const string Run = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    // Keep the original Run value so enabling PicoPeg replaces an older registration.
     const string Name = "ScreenMark";
-    static string Command => "\"" + (Environment.ProcessPath ?? throw new InvalidOperationException("Cannot locate ScreenMark.exe.")) + "\"";
+    static string Command => "\"" + (Environment.ProcessPath ?? throw new InvalidOperationException("Cannot locate PicoPeg.exe.")) + "\"";
     static string? LocalFile => DataPaths.IsolatedRoot is { } root ? Path.Combine(root, "login-startup.json") : null;
 
     internal static bool Enabled()

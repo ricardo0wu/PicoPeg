@@ -2,7 +2,7 @@
 import PackageDescription
 
 let package = Package(
-    name: "ScreenMark",
+    name: "PicoPeg",
     defaultLocalization: "en",
     platforms: [
         .macOS(.v14)
@@ -10,7 +10,7 @@ let package = Package(
     products: [
         .library(name: "ScreenMarkCore", targets: ["ScreenMarkCore"]),
         .library(name: "ScreenMarkAppKit", targets: ["ScreenMarkAppKit"]),
-        .executable(name: "ScreenMark", targets: ["ScreenMarkApp"])
+        .executable(name: "PicoPeg", targets: ["ScreenMarkApp"])
     ],
     targets: [
         .target(

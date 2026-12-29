@@ -72,9 +72,9 @@ public enum L10n: Sendable {
     }
 
     private static func resolveResourceBundle() -> Bundle {
-        // 1. Packaged .app bundle: Contents/Resources/ScreenMark_ScreenMarkCore.bundle
+        // 1. Packaged .app bundle: Contents/Resources/PicoPeg_ScreenMarkCore.bundle
         if let resourceURL = Bundle.main.resourceURL {
-            let bundled = resourceURL.appendingPathComponent("ScreenMark_ScreenMarkCore.bundle")
+            let bundled = resourceURL.appendingPathComponent("PicoPeg_ScreenMarkCore.bundle")
             if let bundle = Bundle(url: bundled) {
                 return bundle
             }
@@ -85,7 +85,7 @@ public enum L10n: Sendable {
             return Bundle.main
         }
         // 3. SwiftPM build/run/test resource bundle next to main bundle
-        let mainAdjacent = Bundle.main.bundleURL.appendingPathComponent("ScreenMark_ScreenMarkCore.bundle")
+        let mainAdjacent = Bundle.main.bundleURL.appendingPathComponent("PicoPeg_ScreenMarkCore.bundle")
         if let bundle = Bundle(url: mainAdjacent) {
             return bundle
         }

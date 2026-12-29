@@ -3,7 +3,7 @@ set -euo pipefail
 # Regenerates README product showcase PNGs (EN + zh) via --self-check-ui snapshots.
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 BUILD_DIR="$ROOT_DIR/build/selfcheck-readme"
-APP="$ROOT_DIR/build/ScreenMark.app"
+APP="$ROOT_DIR/build/PicoPeg.app"
 
 if [[ ! -d "$APP" ]]; then
   echo "Building ad-hoc app bundle first..."
@@ -18,7 +18,7 @@ for LOCALE in en zh-Hans; do
   [[ "$LOCALE" == "zh-Hans" ]] && OUT_SUB="zh"
   LOCALE_DIR="$BUILD_DIR/$OUT_SUB"
   echo "[showcase] Rendering $OUT_SUB UI snapshots..."
-  "$APP/Contents/MacOS/ScreenMark" --self-check-ui "$LOCALE_DIR"
+  "$APP/Contents/MacOS/PicoPeg" --self-check-ui "$LOCALE_DIR"
 done
 
 DOCS_EN="$ROOT_DIR/docs/images/en"

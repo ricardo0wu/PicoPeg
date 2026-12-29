@@ -30,7 +30,7 @@ public final class CaptureWorkflowCoordinator {
     public let ocrResultController: OCRResultPanelController
     private var pendingRegionSnapshot: Task<Void, Never>?
     var chooseRegionSaveURL: (URL) -> URL? = { directory in
-        ScreenshotSavePanel.chooseURL(prefix: "ScreenMark", directory: directory)
+        ScreenshotSavePanel.chooseURL(prefix: AppBrand.name, directory: directory)
     }
     private weak var activeReannotatingPanel: PinnedScreenshotPanel?
     private var pinAnnotationToolbarPanel: PinAnnotationToolbarPanel?

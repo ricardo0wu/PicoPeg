@@ -43,7 +43,22 @@ struct ClotheslineStoreTests {
         #expect(item.id == store.items[0].id)
         #expect(FileManager.default.fileExists(atPath: item.fileURL.path))
         #expect(item.fileURL.path.hasPrefix(dir.path))
-        #expect(item.fileURL.lastPathComponent.hasPrefix("ScreenMark_Hang_"))
+        #expect(item.fileURL.lastPathComponent.hasPrefix("PicoPeg_Hang_"))
+    }
+
+    @Test("PicoPeg reuses the existing shelf and preserves the order of old and new files")
+    func mixedBrandShelf() throws {
+        #expect(ClotheslineStore.defaultStagingDirectory().path.hasSuffix("/ScreenMark/Clothesline"))
+        let (store, dir, _) = makeStore()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let legacy = dir.appendingPathComponent("ScreenMark_Hang_20260101_120000_001.png")
+        try tinyPNG().write(to: legacy)
+        #expect(store.loadExistingItems().map(\.displayName) == [legacy.lastPathComponent])
+        let added = try store.addItem(pngData: tinyPNG(), pixelWidth: 40, pixelHeight: 32)
+        try store.moveItem(id: added.id, toIndex: 0)
+        let reopened = ClotheslineStore(stagingDirectory: dir)
+        #expect(reopened.loadExistingItems().map(\.displayName) == [added.displayName, legacy.lastPathComponent])
     }
 
     @Test("collision-safe timestamped filenames")

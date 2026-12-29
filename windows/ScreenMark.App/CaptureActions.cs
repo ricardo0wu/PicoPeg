@@ -24,7 +24,7 @@ sealed class CaptureActions : Window
 
     public CaptureActions(BitmapSource image, Func<BitmapSource, string, bool> act, Action edit)
     {
-        Title = "ScreenMark";
+        Title = "PicoPeg";
         ResizeMode = ResizeMode.NoResize;
         Topmost = true;
         Width = Math.Min(600, Math.Max(280, SystemParameters.WorkArea.Width - 30));
@@ -98,7 +98,7 @@ sealed class CaptureActions : Window
                 return;
             }
             if (ocr) copy(text);
-            notify(text, ocr ? "ScreenMark OCR" : Title);
+            notify(text, ocr ? "PicoPeg OCR" : Title);
             Dismiss();
         }
         catch (Exception error)

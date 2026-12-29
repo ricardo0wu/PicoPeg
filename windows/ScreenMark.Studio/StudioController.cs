@@ -92,14 +92,14 @@ public sealed class StudioController : IDisposable
             var source = CanvasBitmap.Create(testInput?.Width ?? DesktopBounds.Read().Width, testInput?.Height ?? DesktopBounds.Read().Height, effect == "draw" ? "Transparent" : "Black", "none");
             w = new EditorWindow(source, (bitmap, action) => true, chinese, () => preferences, true, effect == "draw", testInput != null, () => BoardOutput, SavePreferences)
             {
-                Title = effect == "draw" ? T("ScreenMark Desktop Drawing", "ScreenMark 桌面标注") : T("ScreenMark Whiteboard", "ScreenMark 白板")
+                Title = effect == "draw" ? T("PicoPeg Desktop Drawing", "PicoPeg 桌面标注") : T("PicoPeg Whiteboard", "PicoPeg 白板")
             };
         }
         else if (effect == "guide")
         {
             w = new Window
             {
-                Title = T("ScreenMark shortcuts", "ScreenMark 快捷键"),
+                Title = T("PicoPeg shortcuts", "PicoPeg 快捷键"),
                 Width = 570,
                 Height = 420,
                 Topmost = true,
@@ -197,7 +197,7 @@ public sealed class StudioController : IDisposable
         Check();
         var w = new Window
         {
-            Title = T("ScreenMark preferences", "ScreenMark 偏好设置"),
+            Title = T("PicoPeg preferences", "PicoPeg 偏好设置"),
             Width = 460,
             Height = 600
         };

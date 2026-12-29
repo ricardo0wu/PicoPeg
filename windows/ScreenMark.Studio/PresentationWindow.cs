@@ -28,7 +28,7 @@ internal sealed class PresentationWindow : Window
     {
         this.input = input;
         this.effect = effect;
-        Title = "ScreenMark " + effect;
+        Title = "PicoPeg " + effect;
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
         AllowsTransparency = true;

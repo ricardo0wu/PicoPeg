@@ -191,8 +191,8 @@ static class SelfTest {
  }
 
  public static void Run(System.Windows.Application app,string directory){Directory.CreateDirectory(directory);var report=new StringBuilder();report.AppendLine($"OS={Environment.OSVersion}; OSArchitecture={System.Runtime.InteropServices.RuntimeInformation.OSArchitecture}; ProcessArchitecture={System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture}; Session={System.Diagnostics.Process.GetCurrentProcess().SessionId}; STA={System.Threading.Thread.CurrentThread.GetApartmentState()}");
- var content=new Border{Background=Brushes.MidnightBlue,Width=480,Height=240,Child=new TextBlock{Text="ScreenMark Windows\n隔离渲染测试 · Isolated render test",FontSize=24,Foreground=Brushes.White,Margin=new Thickness(20)}};
- var window=new Window{Title="ScreenMark isolated self-test",Content=content,SizeToContent=SizeToContent.WidthAndHeight,ShowActivated=false,ShowInTaskbar=false,WindowStartupLocation=WindowStartupLocation.Manual,Left=20,Top=20};
+ var content=new Border{Background=Brushes.MidnightBlue,Width=480,Height=240,Child=new TextBlock{Text="PicoPeg Windows\n隔离渲染测试 · Isolated render test",FontSize=24,Foreground=Brushes.White,Margin=new Thickness(20)}};
+ var window=new Window{Title="PicoPeg isolated self-test",Content=content,SizeToContent=SizeToContent.WidthAndHeight,ShowActivated=false,ShowInTaskbar=false,WindowStartupLocation=WindowStartupLocation.Manual,Left=20,Top=20};
  window.ContentRendered+=async(_,_)=>{try{var image=new RenderTargetBitmap(480,240,96,96,PixelFormats.Pbgra32);image.Render(content);var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(image));using(var file=File.Create(Path.Combine(directory,"own-window.png")))png.Save(file);report.AppendLine("PASS WPF window ContentRendered and own visual PNG (no desktop capture)");
  CheckCaptureRetry(image,directory);report.AppendLine("PASS cancelled capture save retained the original image for retry");
  await CheckRecognitionRetry(image);report.AppendLine("PASS empty OCR, missed barcode, failed copy, retry and late recognition after close");

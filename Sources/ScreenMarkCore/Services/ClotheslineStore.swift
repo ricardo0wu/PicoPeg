@@ -13,6 +13,7 @@ public final class ClotheslineStore: @unchecked Sendable {
     public static func defaultStagingDirectory(fileManager: FileManager = .default) -> URL {
         let base = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support", isDirectory: true)
+        // Keep the original directory and .order.json for existing shelves.
         return base.appendingPathComponent("ScreenMark/Clothesline", isDirectory: true)
     }
 
@@ -185,7 +186,7 @@ public final class ClotheslineStore: @unchecked Sendable {
         let ms = Int((now.timeIntervalSince1970 * 1000).truncatingRemainder(dividingBy: 1000))
         // Keep the same number of attempts even when the first suffix is 999.
         for suffix in ms..<(ms + 1000) {
-            let name = String(format: "ScreenMark_Hang_%@_%03d.\(ext)", baseStamp, suffix)
+            let name = String(format: "\(AppBrand.name)_Hang_%@_%03d.\(ext)", baseStamp, suffix)
             let url = stagingDirectory.appendingPathComponent(name)
             if !fileManager.fileExists(atPath: url.path) {
                 return url

@@ -696,6 +696,24 @@ struct ScreenMarkCoreTests {
 
     // MARK: - Localization (English & Simplified Chinese)
 
+    @Test("PicoPeg keeps existing ScreenMark settings and only changes the default for new users")
+    func productRenamePreservesPreferences() throws {
+        let suite = "PicoPeg-tests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        #expect(AppSettings.load(from: defaults).effectiveScreenshotDirectoryPath == "~/Desktop/PicoPeg")
+        #expect(AppSettings(screenshotDirectoryPath: " ").effectiveScreenshotDirectoryPath == "~/Desktop/PicoPeg")
+
+        let saved = AppSettings(language: .english, screenshotDirectoryPath: "~/Desktop/ScreenMark",
+                                clotheslineCollapsed: true, recordingDirectoryPath: "~/Movies/Clips")
+        defaults.set(try JSONEncoder().encode(saved), forKey: "com.screenmark.app.settings.v1")
+        let loaded = AppSettings.load(from: defaults)
+        #expect(loaded.effectiveScreenshotDirectoryPath == "~/Desktop/ScreenMark")
+        #expect(loaded.effectiveRecordingDirectoryPath == "~/Movies/Clips")
+        #expect(loaded.clotheslineCollapsed && loaded.language == .english)
+    }
+
     @Test("English and Simplified Chinese Localizable.strings have full key, non-empty, and format-specifier parity")
     func localizationTablesHaveFullParity() throws {
         let enTable = try #require(L10n.loadStringsTable(for: "en"))
@@ -706,6 +724,11 @@ struct ScreenMarkCoreTests {
         #expect(enTable != zhTable)
         #expect(enTable["tool.arrow"] == "Arrow")
         #expect(zhTable["tool.arrow"] == "箭头")
+        for table in [enTable, zhTable] {
+            #expect(table["menubar.quit"]?.contains("PicoPeg") == true)
+            #expect(table["preferences.window.title"]?.contains("PicoPeg") == true)
+            #expect(!table.values.contains { $0.localizedCaseInsensitiveContains("ScreenMark") })
+        }
 
         let enKeys = Set(enTable.keys)
         let zhKeys = Set(zhTable.keys)

@@ -35,7 +35,10 @@ jobs:
       - name: Verify bundle metadata
         run: |
           EXPECTED_VERSION="$(tr -d '[:space:]' < VERSION)"
-          ACTUAL_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' build/ScreenMark.app/Contents/Info.plist)"
+          ACTUAL_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' build/PicoPeg.app/Contents/Info.plist)"
           echo "Expected version: ${EXPECTED_VERSION}, Actual version: ${ACTUAL_VERSION}"
           test "${EXPECTED_VERSION}" = "${ACTUAL_VERSION}"
-          codesign --verify --deep --strict build/ScreenMark.app
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleName' build/PicoPeg.app/Contents/Info.plist)" = "PicoPeg"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' build/PicoPeg.app/Contents/Info.plist)" = "com.screenmark.app"
+          test -x build/PicoPeg.app/Contents/MacOS/PicoPeg
+          codesign --verify --deep --strict build/PicoPeg.app

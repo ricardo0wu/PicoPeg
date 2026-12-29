@@ -66,7 +66,7 @@ internal sealed class EditorWindow : Window
         this.preferences = preferences;
         color = preferences().Color;
         width = preferences().Width;
-        Title = T("ScreenMark Studio", "ScreenMark 标注");
+        Title = T("PicoPeg Studio", "PicoPeg 标注");
         Width = 1150;
         Height = 800;
         Background = DocumentRenderer.Brush("#FF191C23");

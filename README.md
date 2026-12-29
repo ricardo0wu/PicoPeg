@@ -1,4 +1,4 @@
-# ScreenMark
+# PicoPeg
 
 [![Platform](https://img.shields.io/badge/platform-macOS%2014%2B-007AFF.svg)](https://www.apple.com/macos/)
 [![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D4.svg)](windows/docs/README.md)
@@ -8,11 +8,13 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
-ScreenMark lets you annotate the screen, pin screenshots, and record a region on macOS and [Windows](windows/docs/README.md). Both versions support **English and Simplified Chinese**. This guide covers the macOS menu bar app, built with **Swift 6, AppKit, CoreGraphics, SwiftUI, and ScreenCaptureKit**.
+**PicoPeg** (formerly ScreenMark) lets you hang screenshots and recordings on a clothesline, ready to drag into another app.
 
-**[v1.2.5](https://github.com/ricardo0wu/ScreenMark/releases/tag/v1.2.5) · Capture, annotation and recording fixes**  Cancel a save and keep editing the same screenshot. On Mac, toolbar undo and redo follow the active text box. On Windows, quitting from the tray waits for the recording to finish saving.
+Annotate your screen, pin screenshots, and record a region on macOS and [Windows](windows/docs/README.md). Both versions support **English and Simplified Chinese**. This guide covers the macOS menu bar app, built with **Swift 6, AppKit, CoreGraphics, SwiftUI, and ScreenCaptureKit**.
 
-![ScreenMark screen annotation with floating capsule toolbar, arrows, frosted multiline text, and Esc click-through](docs/images/en/hero-annotation.png)
+**[PicoPeg v1.2.6](https://github.com/ricardo0wu/PicoPeg/releases/tag/v1.2.6)** · [Download for Mac](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.6/PicoPeg-v1.2.6-macOS-arm64.dmg) · [Download for Windows](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.6/PicoPeg-v1.2.6-Windows-x64-Setup.exe) · [All downloads and checksums](#installation--usage)
+
+![Half-width clothesline with wooden clips, four screenshots and a recording](docs/images/en/clothesline.png)
 
 ---
 
@@ -24,8 +26,6 @@ Choose **Hang** after a region capture to clip a screenshot to the clothesline. 
 A gentle breeze sways the rope and cards every 5–6 seconds. Motion pauses while you hover over the shelf, drag cards, or collapse or hide the shelf. The rope stays still when macOS Reduce Motion is enabled.
 
 Hover for a full-size preview, drag files into WeChat, Lark, Finder, and other apps, **Copy All**, or **Collect** everything to the Trash in one gesture. Move the shelf anywhere, right-click to hide it, or collapse it to a compact bar.
-
-![Half-width clothesline with wooden clips, four screenshots and a recording](docs/images/en/clothesline.png)
 
 ### Region Screen Recording
 Start from the menu bar, **`⇧⌘6`**, or the region-capture toolbar. Draw a live semi-transparent selection with **window snapping**, toggle **system audio** and **microphone**, then record with a red border that is **100% mouse-transparent** inside the capture area. An external **Move Frame** handle repositions the capture region in real time (`SCStream.updateConfiguration`) without blocking clicks underneath. When you stop, the MP4 is **copied to the clipboard** (`⌘V` to paste) and **hung on the clothesline**; dismiss the completion toast by clicking outside.
@@ -48,7 +48,23 @@ Start from the menu bar, **`⇧⌘6`**, or the region-capture toolbar. Draw a li
 
 ## Key Features
 
+![PicoPeg guide to annotation, capture, pinning and the clothesline, with default keyboard shortcuts](docs/images/en/picopeg-shortcuts.png)
+
+<details>
+<summary>Earlier feature illustrations from ScreenMark</summary>
+
+![ScreenMark screen annotation with floating capsule toolbar, arrows, frosted multiline text, and Esc click-through](docs/images/en/hero-annotation.png)
+
+![Adjustable region capture HUD with 8-handle resize, true pixel mosaic redaction, and offline Vision OCR result panel](docs/images/en/region-capture-ocr.png)
+
+![Floating pinned screenshot cards with scroll zoom badge, slim opacity slider, and secondary annotation](docs/images/en/pinned-screenshots.png)
+
+![Presentation aids overview: Spotlight, Cursor Highlight with click ripple, Screen Magnifier loupe, and Standalone Whiteboard](docs/images/en/presentation-aids.png)
+
+</details>
+
 ### Screen Annotation & Interactive Click-Through
+
 - **Full Drawing Toolset**: Freehand pen (`F`, hold `Shift` for straight lines), highlighter (`H`), line (`L`), arrow (`A`), rectangle (`R`), circle (`C`, hold `Option` for translucent fill, `Shift` to lock 1:1 square/circle), **true pixel mosaic (`M`, brush by default, hold `Option` for rectangular mosaic blocks)**, inline frosted-glass text box (`T`, click existing text to edit in place, supports `Shift+Enter` multiline input and CJK IME composition), and stroke eraser (`E`).
 - **Precision Selection & Editing**: Use the Select tool (`V`) or hold `Space` from any tool to move strokes and text; overlapping shapes prioritize the most recently drawn item, with forgiving edge hit-testing and arrow-key nudging. Click the translucent frosted-white `×` at the top-right corner of a selected item to delete it, or `⌘`-click / marquee-select for batch deletion.
 - **Linked Stroke Width & Font Size**: Toolbar `-` / `+` buttons and `[` / `]` keys adjust both stroke width and text font size together, with live preview while typing or when text is selected.
@@ -60,20 +76,14 @@ Start from the menu bar, **`⇧⌘6`**, or the region-capture toolbar. Draw a li
 - **Full-Screen Capture (`S` / `⌃⇧S`)**: Copies the full screen including on-screen annotations directly to the clipboard (with optional auto-save to PNG).
 - **Editable Region Capture (`X` / `⌘S` / `⌃⇧X`)**: Keeps the selection interactive after dragging—drag inside to pan or adjust via 8 corner/edge handles. The bottom HUD toolbar supports drawing shapes, arrows, mosaic, and text inside the selection, **offline Chinese/English Vision OCR (auto-copies full text and opens a floating panel for partial text selection)**, `↓` save PNG, `📌` pin in place, and `✓` (or Return / double-click) to copy and finish.
 
-![Adjustable region capture HUD with 8-handle resize, true pixel mosaic redaction, and offline Vision OCR result panel](docs/images/en/region-capture-ocr.png)
-
 - **Pinned screenshots** support dragging, scrolling to zoom, and a bottom opacity slider. Double-click to re-annotate. Right-click and choose **Hang on Clothesline** or click the hanger button. The pin closes once the full-resolution PNG with applied annotations is on the shelf.
 - **Organize the clothesline** by dragging an image or recording left or right. Cards move aside as you drag. Dropping saves the order for **Copy All** and future launches. Drag out to copy a file to another app. Press `Esc` to cancel a reorder or hide the focused shelf while keeping its files.
-
-![Floating pinned screenshot cards with scroll zoom badge, slim opacity slider, and secondary annotation](docs/images/en/pinned-screenshots.png)
 
 ### Presentation Aids & Bilingual UI
 - **Cursor Highlight (`⌃S`)**: Circular, squircle, or diamond halo with Always On / On Move / On Click modes, click ripple animation, and live resizing via `⌃-` / `⌃=`.
 - **Spotlight (`⌃L`)**: Dims the entire screen while softly spotlighting the area around the cursor (circle / squircle / rectangle), with live resizing.
-- **Screen Magnifier (`⌃Z`)**: Real-time magnification powered by `ScreenCaptureKit` that automatically excludes ScreenMark's own overlays (preventing infinite recursion), with configurable zoom level, shape, and size.
+- **Screen Magnifier (`⌃Z`)**: Real-time magnification powered by `ScreenCaptureKit` that automatically excludes PicoPeg's own overlays (preventing infinite recursion), with configurable zoom level, shape, and size.
 - **Standalone Whiteboard (`W` / `⌃⌥W`)**: Pure white, blackboard, warm paper, or custom background color with none / dot-grid / square-grid patterns, stored separately from desktop annotations.
-
-![Presentation aids overview: Spotlight, Cursor Highlight with click ripple, Screen Magnifier loupe, and Standalone Whiteboard](docs/images/en/presentation-aids.png)
 
 ### Floating Toolbar, Preferences & Bilingual Language Switching
 - Draggable top floating control bar with 2-second delayed tooltips, plus a toolbar-free clean annotation mode (`⌃⌥A`).
@@ -123,18 +133,19 @@ Each press of `Esc` dismisses one layer, in order from the shortcuts guide to th
 
 ## Installation & Usage
 
-### Option 1: Download Prebuilt Release (Recommended)
+### Option 1: Download PicoPeg v1.2.6
 
-**Windows 10 22H2 / 11 x64** · Download the [**installer**](https://github.com/ricardo0wu/ScreenMark/releases/download/v1.2.5/ScreenMark-v1.2.5-Windows-x64-Setup.exe) or [**portable ZIP**](https://github.com/ricardo0wu/ScreenMark/releases/download/v1.2.5/ScreenMark-v1.2.5-Windows-x64.zip). Quit the previous version from the system tray first. For the portable version, extract the entire archive and run `ScreenMark.exe`. [Windows guide](windows/docs/README.md) · [SHA-256 checksums](https://github.com/ricardo0wu/ScreenMark/releases/download/v1.2.5/SHA256SUMS.txt)
+| Platform | Installer | ZIP |
+| --- | --- | --- |
+| macOS 14 or later · Apple silicon | [Download DMG](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.6/PicoPeg-v1.2.6-macOS-arm64.dmg) | [Download ZIP](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.6/PicoPeg-v1.2.6-macOS-arm64.zip) |
+| Windows 10 22H2 / 11 · x64 | [Download Setup.exe](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.6/PicoPeg-v1.2.6-Windows-x64-Setup.exe) | [Portable ZIP](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.6/PicoPeg-v1.2.6-Windows-x64.zip) |
 
-**Mac build 10** fixes a crash when the pointer crosses the edge of the screen during region capture. Download the [**DMG**](https://github.com/ricardo0wu/ScreenMark/releases/download/v1.2.5/ScreenMark-v1.2.5-macOS-arm64.dmg) or [**ZIP**](https://github.com/ricardo0wu/ScreenMark/releases/download/v1.2.5/ScreenMark-v1.2.5-macOS-arm64.zip) for [v1.2.5](https://github.com/ricardo0wu/ScreenMark/releases/tag/v1.2.5) on Apple silicon. Intel Mac users can build from source.
+[SHA-256 checksums](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.6/SHA256SUMS.txt) · [Release notes](https://github.com/ricardo0wu/PicoPeg/releases/tag/v1.2.6) · [Windows guide](windows/docs/README.md)
 
-1. Open the DMG or unzip the ZIP, then drag `ScreenMark.app` into `/Applications`.
-2. Because the prebuilt bundle uses local ad-hoc signing (not notarized with an Apple Developer ID), if macOS warns that the developer cannot be verified or the app is damaged on first launch, remove the quarantine attribute once in Terminal:
-   ```bash
-   xattr -cr /Applications/ScreenMark.app
-   open /Applications/ScreenMark.app
-   ```
+**Upgrading from ScreenMark** · Quit the old app before opening PicoPeg. Your preferences, saved capture locations, and clothesline files stay in place. New captures and recordings use the PicoPeg name. If you launch at login, disable that option in the old app and enable it again in PicoPeg.
+
+- **Mac** · Open the DMG or extract the ZIP and drag `PicoPeg.app` to Applications. The app uses an ad-hoc signature and has no Apple notarization. macOS may show a warning on first launch. Check the download source and checksum before opening the app. Intel Mac users can build from source.
+- **Windows** · Run the installer or extract the entire ZIP and open `PicoPeg.exe`. Windows may warn about the unsigned publisher. Recording requires the [Microsoft Visual C++ x64 runtime](https://aka.ms/vc14/vc_redist.x64.exe), .NET Framework 4.8 and Media Foundation.
 
 ### Option 2: Build from Source
 
@@ -142,18 +153,18 @@ Requirements: **macOS 14.0+** and **Swift 6.0+** (Xcode 16+ or Swift Toolchain).
 
 ```bash
 # Clone the repository
-git clone https://github.com/ricardo0wu/ScreenMark.git
-cd ScreenMark
+git clone https://github.com/ricardo0wu/PicoPeg.git
+cd PicoPeg
 
 # Run unit tests, localization parity tests & offscreen rendering tests
 swift test
 
-# Build Release binary and package ScreenMark.app
+# Build Release binary and package PicoPeg.app
 chmod +x scripts/package-app.sh
 ./scripts/package-app.sh
 
 # Launch the app
-open build/ScreenMark.app
+open build/PicoPeg.app
 ```
 
 ---
@@ -169,7 +180,7 @@ open build/ScreenMark.app
 ## Project Structure
 
 ```text
-ScreenMark/
+PicoPeg/
 ├── Package.swift                 # Swift Package manifest (macOS 14+ / Swift 6 / defaultLocalization: en)
 ├── Sources/
 │   ├── ScreenMarkCore/           # AppKit-free core engine (independently unit-testable)
@@ -188,7 +199,7 @@ ScreenMark/
 ├── docs/images/                  # Bilingual Retina product showcase screenshots (en/ & zh/)
 └── scripts/
     ├── generate-icon.swift           # Programmatic app icon generator
-    ├── package-app.sh                # Build, codesign, localize, and bundle ScreenMark.app (--universal, --self-check-ui)
+    ├── package-app.sh                # Build, codesign, localize, and bundle PicoPeg.app (--universal, --self-check-ui)
     ├── create-dmg.sh                 # DMG packaging for releases
     ├── notarize-app.sh               # Apple notarization + stapling (requires NOTARY_* env vars)
     ├── generate-appcast.sh           # Sparkle 2 placeholder appcast stub

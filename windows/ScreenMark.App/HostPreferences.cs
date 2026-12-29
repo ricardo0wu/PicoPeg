@@ -8,7 +8,7 @@ namespace ScreenMark.App;
 sealed class HostPreferences:Window {
  public ComboBox Command {get;} public TextBox Key {get;} public CheckBox Startup {get;} public CheckBox Toolbar {get;} public ComboBox LanguageChoice {get;} public Button Save {get;}
  public CheckBox AutoSave {get;} public CheckBox AutoEdit {get;} public CheckBox AutoCopy {get;} public TextBox Screenshots {get;} public TextBox Recordings {get;}
- public HostPreferences(Settings settings,IEnumerable<string> commands){Title=Ui.T("ScreenMark 偏好设置","ScreenMark Preferences");Width=470;MaxHeight=740;SizeToContent=SizeToContent.Height;Background=new SolidColorBrush(Color.FromRgb(246,247,250));FontFamily=new FontFamily("Segoe UI");FontSize=13;
+ public HostPreferences(Settings settings,IEnumerable<string> commands){Title=Ui.T("PicoPeg 偏好设置","PicoPeg Preferences");Width=470;MaxHeight=740;SizeToContent=SizeToContent.Height;Background=new SolidColorBrush(Color.FromRgb(246,247,250));FontFamily=new FontFamily("Segoe UI");FontSize=13;
  var panel=new StackPanel{Margin=new Thickness(22)};Content=new ScrollViewer{Content=panel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
  void Label(string text)=>panel.Children.Add(new TextBlock{Text=text,Margin=new Thickness(0,10,0,5)});
  CheckBox Check(string text,bool value){var box=new CheckBox{Content=text,IsChecked=value,Margin=new Thickness(0,7,0,7)};panel.Children.Add(box);return box;}

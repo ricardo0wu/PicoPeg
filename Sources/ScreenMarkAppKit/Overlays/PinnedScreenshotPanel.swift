@@ -1449,7 +1449,7 @@ public final class PinnedScreenshotContentView: NSView {
     }
 
     var chooseSaveURL: () -> URL? = {
-        ScreenshotSavePanel.chooseURL(prefix: "ScreenMark_Pin", directory: nil)
+        ScreenshotSavePanel.chooseURL(prefix: "\(AppBrand.name)_Pin", directory: nil)
     }
 
     @objc internal func saveAsPNG() {

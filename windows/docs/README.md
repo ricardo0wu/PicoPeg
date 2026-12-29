@@ -1,10 +1,14 @@
-# ScreenMark Windows / Windows 版本
+# PicoPeg 小木夹 · Windows
 
 ## 开始使用 / Getting started
 
-支持 Windows 10 22H2 或 Windows 11 x64。完整解压后，以普通用户启动 ScreenMark.exe，保留所有子目录。工具条首次显示在当前工作区底部居中。拖动左端手柄可保存位置。打开或关闭画布时，主工具条保持原位。如果两排工具重叠，桌面绘制工具会移到主工具条下方。
+PicoPeg 沿用 ScreenMark 的设置和晾衣架目录。升级前请从托盘退出旧版。如果启用了登录时启动，请先在旧版中关闭，再在新版中重新启用。
 
-Extract the entire archive and run ScreenMark.exe as a standard user on Windows 10 22H2 or Windows 11 x64. Keep all subdirectories. A new toolbar starts at the bottom center of the work area. Drag its left grip to save a position. Opening and closing the canvas keeps the toolbar in place. If the desktop drawing tools would overlap it, they appear below it.
+PicoPeg keeps your ScreenMark preferences and clothesline. Quit the old app from the tray before upgrading. If you use Launch at login, turn it off in the old app and enable it again in PicoPeg.
+
+支持 Windows 10 22H2 或 Windows 11 x64。完整解压后，以普通用户启动 PicoPeg.exe，保留所有子目录。工具条首次显示在当前工作区底部居中。拖动左端手柄可保存位置。打开或关闭画布时，主工具条保持原位。如果两排工具重叠，桌面绘制工具会移到主工具条下方。
+
+Extract the entire archive and run PicoPeg.exe as a standard user on Windows 10 22H2 or Windows 11 x64. Keep all subdirectories. A new toolbar starts at the bottom center of the work area. Drag its left grip to save a position. Opening and closing the canvas keeps the toolbar in place. If the desktop drawing tools would overlap it, they appear below it.
 
 - 选择文字工具（`T`）后点击画布，按 `Ctrl+A` 全选、`Ctrl+X` 剪切、`Ctrl+C` 复制、`Ctrl+V` 粘贴。粘贴会替换选中内容并保留换行。`Ctrl+Z` 撤销，`Ctrl+Y` 或 `Ctrl+Shift+Z` 重做。调整颜色或笔宽后，这些快捷键仍作用于打开的文字框。按 `Enter` 提交，`Shift+Enter` 换行。
 - Select Text (`T`) and click the canvas. Use `Ctrl+A` to select all, `Ctrl+X` to cut, `Ctrl+C` to copy and `Ctrl+V` to paste. Pasting preserves line breaks and replaces selected text. Use `Ctrl+Z` to undo and `Ctrl+Y` or `Ctrl+Shift+Z` to redo. These shortcuts still work on the open annotation after you change a color or stroke width. Press `Enter` to finish or `Shift+Enter` for a new line.
@@ -37,18 +41,24 @@ The ZIP includes .NET 10 x64 for the WPF host. Recording runs in RecordingWorker
 
 ZIP 内含主程序的 .NET 10 x64 运行时。录屏后端需要 Windows 自带 .NET Framework 4.8、Media Foundation，以及 Microsoft Visual C++ x64 运行库。未捆绑、复制或安装任何 VC++ 组件。缺件会显示明确录屏错误，其他功能仍可使用；不能将此包称为无需前置组件的全新机器录屏认证包。
 
-If dependencies are missing, use Microsoft's [official Visual C++ runtime guidance](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist/) and [official x64 installer](https://aka.ms/vc14/vc_redist.x64.exe). Installing it is a separate user/admin action; ScreenMark does not elevate or install it. Windows N/KN may also require the official Media Feature Pack. No prerequisites were installed or changed during this task.
+If dependencies are missing, use Microsoft's [official Visual C++ runtime guidance](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist/) and [official x64 installer](https://aka.ms/vc14/vc_redist.x64.exe). Installing it is a separate user/admin action; PicoPeg does not elevate or install it. Windows N/KN may also require the official Media Feature Pack. No prerequisites were installed or changed during this task.
 
 ## Isolated self-check / 隔离自检
 
-`ScreenMark.exe --self-test C:\unique\temporary\evidence` bypasses normal tray settings and hotkeys, renders only its own WPF content (including shelf and selection test windows), probes the worker using EXIT only, writes PNG/text evidence, and exits. It never sends START, records audio, reads clipboard, or takes a desktop screenshot. Check the actual process exit code, require the expected final PASS markers in self-test.txt and reject any FAIL entry. The exit code alone cannot establish success.
+`PicoPeg.exe --self-test C:\unique\temporary\evidence` bypasses normal tray settings and hotkeys, renders only its own WPF content (including shelf and selection test windows), probes the worker using EXIT only, writes PNG/text evidence, and exits. It never sends START, records audio, reads clipboard, or takes a desktop screenshot. Check the actual process exit code, require the expected final PASS markers in self-test.txt and reject any FAIL entry. The exit code alone cannot establish success.
 
 Separate Studio STA tests use injected image/pointer input. RecordingHarness `--isolated-self-check` verifies a process-owned HWND with audio and pointer capture disabled and no desktop fallback. Neither these checks nor ARM64 x64 emulation results certify mixed-DPI multi-monitor selection, native x64 hardware capture, screen-region panning, or microphone/system audio.
 
 ## 登录启动与数据目录 / Launch at login and data folders
 
-把整个 ZIP 解压到长期保留的固定目录，运行其中的 `ScreenMark.exe`，不要在压缩包或临时目录内启动。打开齿轮或托盘的「快捷键设置」，勾选「登录时启动」并保存。下次当前用户登录时，Windows 会按 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 下的 `ScreenMark` 字符串启动带双引号的完整程序路径。取消勾选并保存会移除该值。移动或删除程序前请先关闭此开关，移动后从新路径重新启用。开关核对当前可执行文件的注册路径，Windows 启动应用禁用状态或组织策略仍可能阻止实际启动。
+把整个 ZIP 解压到长期保留的固定目录，运行其中的 `PicoPeg.exe`，不要在压缩包或临时目录内启动。打开齿轮或托盘的「快捷键设置」，勾选「登录时启动」并保存。下次当前用户登录时，Windows 会按 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 下的 `ScreenMark` 字符串启动带双引号的完整程序路径。取消勾选并保存会移除该值。移动或删除程序前请先关闭此开关，移动后从新路径重新启用。开关核对当前可执行文件的注册路径，Windows 启动应用禁用状态或组织策略仍可能阻止实际启动。
 
-Extract the full ZIP to a permanent folder. In Preferences, enable Launch at login and save. This registers the quoted absolute path of this copy of ScreenMark.exe in the current user's Run key. Disable and save before moving or removing it, then enable from its new location. Windows startup restrictions may still apply.
+Extract the full ZIP to a permanent folder. In Preferences, enable Launch at login and save. This registers the quoted absolute path of this copy of PicoPeg.exe in the current user's Run key. Disable and save before moving or removing it, then enable from its new location. Windows startup restrictions may still apply.
 
 普通模式继续使用 `%LOCALAPPDATA%\ScreenMark` 下的 `Media`、`studio.json` 和 `Recording`。测试时只给子进程指定 `SCREENMARK_DATA_ROOT` 到新的独立目录。该目录直接存放主设置、晾衣架索引、默认媒体及 `studio.json`，其 `Recording` 子目录存放录制偏好和诊断日志。自动截图和录制输出目录须位于此根内。此模式使用根内的 `login-startup.json` 模拟登录项，不读写真实 Run 项，也不会在登录时启动。隔离目录不会隔离系统剪贴板、截图范围或快捷键。测试前请在根内预设 `settings.json` 为 `{"Shortcuts":{},"RecordingAutoCopy":false}`，仅在专用场景使用截图和录屏功能。
+
+## Building the installer
+
+From the repository root, run `bash windows/scripts/package.sh` on macOS or `./windows/scripts/package.ps1` in PowerShell with the .NET SDK specified in `windows/global.json`. Both scripts run the portable tests and produce `windows/artifacts/PicoPeg-win-x64.zip`.
+
+With Python 3 and NSIS 3 installed, run `python3 windows/scripts/build-installer.py`. Set `MAKENSIS` if the NSIS compiler is outside your PATH. The script builds the per-user installer from that ZIP and generates an uninstall list for the files it contains.

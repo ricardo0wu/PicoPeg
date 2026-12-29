@@ -1,4 +1,4 @@
-# ScreenMark
+# PicoPeg 小木夹
 
 [![Platform](https://img.shields.io/badge/platform-macOS%2014%2B-007AFF.svg)](https://www.apple.com/macos/)
 [![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D4.svg)](windows/docs/README.md)
@@ -8,11 +8,13 @@
 
 [English](README.md) | **简体中文**
 
-ScreenMark 支持在 macOS 和 [Windows](windows/docs/README.md) 上标注屏幕、悬浮贴图和区域录屏，两个版本均提供**简体中文和英文界面**。下文主要介绍常驻菜单栏的 macOS 版，基于 **Swift 6、AppKit、CoreGraphics、SwiftUI 与 ScreenCaptureKit** 构建。
+**PicoPeg（原 ScreenMark）** 让你把截图和录屏像照片一样夹在晾衣绳上，随时拖动、标注或分享。
 
-**[v1.2.5](https://github.com/ricardo0wu/ScreenMark/releases/tag/v1.2.5) · 截图、标注和录屏改进**  取消保存后可以继续编辑原图。Mac 上编辑文字时，工具条的撤销和重做只影响当前文字框。Windows 从托盘退出时会等录屏保存完成。
+macOS 和 [Windows](windows/docs/README.md) 版均支持屏幕标注、悬浮贴图和区域录屏，提供简体中文和英文界面。下文主要介绍常驻菜单栏的 macOS 版，基于 **Swift 6、AppKit、CoreGraphics、SwiftUI 与 ScreenCaptureKit** 构建。
 
-![ScreenMark 屏幕标注与悬浮胶囊工具条、箭头、毛玻璃多行文字及 Esc 交互穿透演示](docs/images/zh/hero-annotation.png)
+**[PicoPeg v1.2.6](https://github.com/ricardo0wu/PicoPeg/releases/tag/v1.2.6)**　[Mac 安装包](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.6/PicoPeg-v1.2.6-macOS-arm64.dmg) · [Windows 安装程序](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.6/PicoPeg-v1.2.6-Windows-x64-Setup.exe) · [更多下载和校验值](#安装与运行)
+
+![半屏宽的晾衣绳上，木夹固定着四张截图和一段录屏](docs/images/zh/clothesline.png)
 
 ---
 
@@ -24,8 +26,6 @@ ScreenMark 支持在 macOS 和 [Windows](windows/docs/README.md) 上标注屏幕
 每隔约 5～6 秒，绳子和卡片会随微风轻摆。鼠标移入晾衣架、拖动卡片、收起或隐藏窗口时，摆动会暂停。开启 macOS「减弱动态效果」后，晾衣绳保持静止。
 
 悬停即可预览高清大图，拖到微信、飞书或 Finder 可复制文件。支持 **「全部复制」** 与一键 **「收衣服」** 移入系统废纸篓。窗口可自由拖动、右键隐藏或收起为紧凑条。
-
-![半屏宽的晾衣绳上，木夹固定着四张截图和一段录屏](docs/images/zh/clothesline.png)
 
 ### 区域录屏（Region Screen Recording）
 菜单栏、**`⇧⌘6`** 或划屏工具栏即可进入。实时半透明框选 + **窗口吸附**，可开关 **系统声音** 与 **麦克风**；录制中红框内 **100% 鼠标穿透**，外置 **「拖动框」** 无重叠控件，实时平移采集区域（`SCStream.updateConfiguration`）。录完自动将 MP4 **复制到剪贴板**（`⌘V` 即发），并自动 **挂上晾衣架**；完成提示点击外部即可关闭。
@@ -48,7 +48,23 @@ ScreenMark 支持在 macOS 和 [Windows](windows/docs/README.md) 上标注屏幕
 
 ## 主要特性
 
+![PicoPeg 小木夹的标注、截图、贴图与挂回晾衣架操作和默认快捷键](docs/images/zh/picopeg-shortcuts.png)
+
+<details>
+<summary>查看更名前的 ScreenMark 功能演示图</summary>
+
+![ScreenMark 屏幕标注与悬浮胶囊工具条、箭头、毛玻璃多行文字及 Esc 交互穿透演示](docs/images/zh/hero-annotation.png)
+
+![可微调框选截图 HUD、8 方向手柄、真像素马赛克打码与离线 Vision OCR 结果面板](docs/images/zh/region-capture-ocr.png)
+
+![原位悬浮贴图卡片、滚轮缩放标识、底部极细透明度滑块与二次标注演示](docs/images/zh/pinned-screenshots.png)
+
+![演示辅助工具总览：聚光灯、光标高亮与点击波纹、屏幕放大镜与独立白板](docs/images/zh/presentation-aids.png)
+
+</details>
+
 ### 屏幕标注与交互穿透
+
 - **全套绘图工具**：自由画笔（`F`，按住 `Shift` 画直线）、荧光笔（`H`）、直线（`L`）、箭头（`A`）、矩形（`R`）、圆形（`C`，按住 `Option` 半透明填充、`Shift` 锁定 1:1 正方/正圆）、**真像素马赛克（`M`，默认画笔涂抹、按住 `Option` 拉矩形马赛克块）**、原地磨砂文字输入框（`T`，单击已有文字原地编辑，支持 `Shift+Enter` 多行输入并兼容中文 IME 选词）、笔画橡皮擦（`E`）。
 - **精细编辑与选择**：选择工具（`V`）或任意工具下按住 `Space` 拖拽移动线条与文字；相邻线条优先选中后画对象，支持边缘宽松拖拽与方向键微调；选中框右上角半透明磨砂白 `×` 按钮精准删除；`⌘` 点击或框选批量删除。
 - **字号与粗细联动**：工具条 `-` / `+` 与 `[` / `]` 同步调节画笔粗细和文字字号，并实时预览正在输入或选中的文字。
@@ -60,20 +76,14 @@ ScreenMark 支持在 macOS 和 [Windows](windows/docs/README.md) 上标注屏幕
 - **全屏截图（`S` / `⌃⇧S`）**：含桌面标注一键复制到剪贴板（可选自动保存 PNG）。
 - **可二次微调区域框选（`X` / `⌘S` / `⌃⇧X`）**：划完选区后保持编辑状态，可拖动内部平移或拖 8 个边角手柄精调；底部悬浮工具条支持框内画图形/箭头/马赛克/文字、**离线中英文 Vision OCR（自动全文复制并弹出可局部选字的悬浮结果窗）**、`↓` 保存 PNG、`📌` 原位悬浮贴图、`✓`（或回车/双击）仅复制到剪贴板结束。
 
-![可微调框选截图 HUD、8 方向手柄、真像素马赛克打码与离线 Vision OCR 结果面板](docs/images/zh/region-capture-ocr.png)
-
 - **悬浮贴图**支持拖动、滚轮缩放和底部滑块调节透明度。双击重新标注，右键选择 **「挂回晾衣架」** 或点击右上角的衣架按钮。挂回成功后，贴图关闭，已应用的标注会保留在原分辨率 PNG 中。
 - **整理晾衣架**时，左右拖动截图或录屏缩略图，其他卡片会让出位置。松手保存顺序，重启后和「全部复制」都沿用这个顺序。拖出晾衣架可以把文件复制到其他应用。排序时按 `Esc` 取消拖动，晾衣架获得焦点时按 `Esc` 可隐藏，文件仍保留。
-
-![原位悬浮贴图卡片、滚轮缩放标识、底部极细透明度滑块与二次标注演示](docs/images/zh/pinned-screenshots.png)
 
 ### 演示辅助工具与双语界面
 - **光标高亮（`⌃S`）**：支持圆形、超椭圆、菱形光环，常亮 / 移动时显示 / 点击时触发三种模式，自带点击波纹扩散动画，支持 `⌃-` / `⌃=` 实时缩放。
 - **聚光灯（`⌃L`）**：全屏压暗背景并羽化高亮光标周围区域（圆形/超椭圆/矩形），支持实时缩放。
-- **屏幕放大镜（`⌃Z`）**：基于 `ScreenCaptureKit` 实时采集并自动排除 ScreenMark 自身覆盖窗口（避免无限套娃），可自定义倍率、形状与尺寸。
+- **屏幕放大镜（`⌃Z`）**：基于 `ScreenCaptureKit` 实时采集并自动排除 PicoPeg 自身覆盖窗口（避免无限套娃），可自定义倍率、形状与尺寸。
 - **独立白板（`W` / `⌃⌥W`）**：纯白、黑板、暖纸或自定义底色，支持无网格 / 点阵 / 方格背景，与桌面标注独立存储。
-
-![演示辅助工具总览：聚光灯、光标高亮与点击波纹、屏幕放大镜与独立白板](docs/images/zh/presentation-aids.png)
 
 ### 悬浮工具条、偏好设置与中英双语切换
 - 顶部悬浮控制条（可拖拽、支持 2 秒延迟气泡提示），也提供无工具条的纯净标注模式（`⌃⌥A`）。
@@ -123,18 +133,19 @@ ScreenMark 支持在 macOS 和 [Windows](windows/docs/README.md) 上标注屏幕
 
 ## 安装与运行
 
-### 方式一：下载安装包（推荐）
+### 方式一：下载 PicoPeg v1.2.6
 
-**Windows 10 22H2 / 11 x64** 可下载 [**安装程序**](https://github.com/ricardo0wu/ScreenMark/releases/download/v1.2.5/ScreenMark-v1.2.5-Windows-x64-Setup.exe) 或 [**免安装 ZIP**](https://github.com/ricardo0wu/ScreenMark/releases/download/v1.2.5/ScreenMark-v1.2.5-Windows-x64.zip)。先从系统托盘退出旧版。使用免安装版时，请完整解压后运行 `ScreenMark.exe`。[Windows 使用说明](windows/docs/README.md) · [SHA-256 校验值](https://github.com/ricardo0wu/ScreenMark/releases/download/v1.2.5/SHA256SUMS.txt)
+| 平台 | 安装包 | 压缩包 |
+| --- | --- | --- |
+| macOS 14 或更新版本 · Apple 芯片 | [下载 DMG](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.6/PicoPeg-v1.2.6-macOS-arm64.dmg) | [下载 ZIP](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.6/PicoPeg-v1.2.6-macOS-arm64.zip) |
+| Windows 10 22H2 / 11 · x64 | [下载 Setup.exe](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.6/PicoPeg-v1.2.6-Windows-x64-Setup.exe) | [免安装 ZIP](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.6/PicoPeg-v1.2.6-Windows-x64.zip) |
 
-**Mac 构建 10** 修复了框选截图时鼠标越过屏幕边缘可能导致的闪退。Apple 芯片 Mac 可下载 [v1.2.5](https://github.com/ricardo0wu/ScreenMark/releases/tag/v1.2.5) 的 [**DMG 安装包**](https://github.com/ricardo0wu/ScreenMark/releases/download/v1.2.5/ScreenMark-v1.2.5-macOS-arm64.dmg) 或 [**ZIP 压缩包**](https://github.com/ricardo0wu/ScreenMark/releases/download/v1.2.5/ScreenMark-v1.2.5-macOS-arm64.zip)。Intel 设备可从源码编译。
+[SHA-256 校验值](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.6/SHA256SUMS.txt) · [版本说明](https://github.com/ricardo0wu/PicoPeg/releases/tag/v1.2.6) · [Windows 使用说明](windows/docs/README.md)
 
-1. 打开 DMG 或解压 ZIP，将 `ScreenMark.app` 拖入 `/Applications`（应用程序）文件夹。
-2. 由于安装包采用本地 Ad-hoc 签名（无 Apple Developer ID 公证），首次打开若提示「无法验证开发者」或「已损坏」，请在终端执行一次以下命令解除隔离属性后即可正常打开：
-   ```bash
-   xattr -cr /Applications/ScreenMark.app
-   open /Applications/ScreenMark.app
-   ```
+**从 ScreenMark 升级**　先退出旧版，再打开 PicoPeg。设置、已选的保存目录和晾衣架文件会保留。新截图和录屏使用 PicoPeg 文件名。如果原来启用了登录时启动，请先在旧版关闭，再在新版启用。
+
+- **Mac**　打开 DMG 或解压 ZIP，把 `PicoPeg.app` 拖入「应用程序」。下载版采用 Ad-hoc 签名，未经 Apple 公证，首次启动可能出现验证提示。请先核对来源和校验值。Intel Mac 可从源码编译。
+- **Windows**　运行安装程序，或完整解压 ZIP 后打开 `PicoPeg.exe`。安装程序未签名，系统可能提示未知发布者。录屏需要 [Microsoft Visual C++ x64 运行库](https://aka.ms/vc14/vc_redist.x64.exe)、.NET Framework 4.8 和 Media Foundation。
 
 ### 方式二：从源码编译打包
 
@@ -142,18 +153,18 @@ ScreenMark 支持在 macOS 和 [Windows](windows/docs/README.md) 上标注屏幕
 
 ```bash
 # 克隆仓库
-git clone https://github.com/ricardo0wu/ScreenMark.git
-cd ScreenMark
+git clone https://github.com/ricardo0wu/PicoPeg.git
+cd PicoPeg
 
 # 运行单元测试、双语本地化一致性测试与离屏渲染测试
 swift test
 
-# 编译 Release 版本并打包为 ScreenMark.app
+# 编译 Release 版本并打包为 PicoPeg.app
 chmod +x scripts/package-app.sh
 ./scripts/package-app.sh
 
 # 启动应用
-open build/ScreenMark.app
+open build/PicoPeg.app
 ```
 
 ---
@@ -169,7 +180,7 @@ open build/ScreenMark.app
 ## 项目结构
 
 ```text
-ScreenMark/
+PicoPeg/
 ├── Package.swift                 # Swift Package 清单（macOS 14+ / Swift 6 / defaultLocalization: en）
 ├── Sources/
 │   ├── ScreenMarkCore/           # 无 AppKit 依赖的核心引擎（可独立单元测试）
@@ -188,7 +199,7 @@ ScreenMark/
 ├── docs/images/                  # 中英双语 Retina 产品展示截图（en/ 与 zh/）
 └── scripts/
     ├── generate-icon.swift       # 程序化生成应用图标
-    └── package-app.sh            # 一键构建、本地化打包与签名 ScreenMark.app
+    └── package-app.sh            # 一键构建、本地化打包与签名 PicoPeg.app
 ```
 
 ---

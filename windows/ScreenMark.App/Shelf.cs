@@ -21,7 +21,7 @@ sealed class Shelf : Window
     public Shelf(Store store, Action<string> edit)
     {
         this.store = store; this.edit = edit;
-        Title = Ui.T("ScreenMark · 晾衣架","Clothesline");
+        Title = Ui.T("PicoPeg · 晾衣架","Clothesline");
         Width = 720; Height = 300; MinWidth = 380; MinHeight = 80; Topmost = true; SizeToContent=SizeToContent.Height;
         Background = new SolidColorBrush(Color.FromRgb(30, 34, 43));
         SourceInitialized += (_, _) => HwndSource.FromHwnd(new WindowInteropHelper(this).Handle).AddHook(MoveHook);
@@ -29,7 +29,7 @@ sealed class Shelf : Window
         void ActionButton(string title, Action action)
         {
             var button = new Button { Content = Ui.Symbol(title), ToolTip=title=="⧉"?Ui.T("复制全部","Copy all"):title=="⌃"?Ui.T("折叠","Collapse"):Ui.T("收衣","Collect"), Background=Brushes.Transparent,Foreground=Brushes.White,BorderThickness=new Thickness(0), Margin = new Thickness(6), Padding = new Thickness(9, 5, 9, 5) };
-            button.Click += (_, _) => { try { action(); } catch (Exception error) { System.Windows.MessageBox.Show(error.Message, "ScreenMark"); } };
+            button.Click += (_, _) => { try { action(); } catch (Exception error) { System.Windows.MessageBox.Show(error.Message, "PicoPeg"); } };
             bar.Children.Add(button);
         }
         ActionButton("⧉", () =>

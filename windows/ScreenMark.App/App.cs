@@ -53,7 +53,7 @@ public sealed class App : System.Windows.Application
         void InvokeCommand(Action action)
         {
             try { action(); }
-            catch (Exception error) { System.Windows.MessageBox.Show(error.Message, "ScreenMark"); }
+            catch (Exception error) { System.Windows.MessageBox.Show(error.Message, "PicoPeg"); }
         }
         System.Windows.Forms.ToolStripItem Add(string label, Action action) =>
             menu.Items.Add(label, null, (_, _) => Dispatcher.Invoke(() => InvokeCommand(action)));
@@ -69,10 +69,10 @@ public sealed class App : System.Windows.Application
         Add(chinese ? "编辑剪贴板图片" : "Edit clipboard image", () =>
         {
             if (System.Windows.Clipboard.GetImage() is {} image) studio.EditWithResult(image, HandleOutput);
-            else System.Windows.MessageBox.Show(Ui.T("剪贴板中没有图片，请先复制一张图片。", "Copy an image to the clipboard first."), "ScreenMark");
+            else System.Windows.MessageBox.Show(Ui.T("剪贴板中没有图片，请先复制一张图片。", "Copy an image to the clipboard first."), "PicoPeg");
         });
         Add(chinese ? "打开图片" : "Open image", () => {var dialog=new Microsoft.Win32.OpenFileDialog{Title=Ui.T("打开图像","Open image"),Filter=Ui.T("图像|*.png;*.jpg;*.jpeg;*.bmp","Images|*.png;*.jpg;*.jpeg;*.bmp")};PrepareDialog(dialog);if(dialog.ShowDialog()==true){var image=ImageFiles.Load(dialog.FileName);studio.EditWithResult(image,HandleOutput);}});
-        Add(chinese ? "帮助" : "Help", () => System.Windows.MessageBox.Show(Ui.T($"ScreenMark\n{CaptureLabel()}。拖动框选，单击吸附窗口，Esc 取消。\n贴图双击再次编辑，右键调整透明度或挂架。\n晾衣架拖动排序或拖出文件；悬停查看原图。\n绘制时 Ctrl+F10 显隐工具，Ctrl+F11 锁定穿透，Ctrl+加减调节。\nShift 按住临时穿透；松键或失焦恢复。\n隐藏工具或穿透时可从浮条、托盘或恢复控件找回。\nEsc 不会停止录屏。",$"ScreenMark\n{CaptureLabel()}. Drag to select, click to snap, Esc to cancel.\nDouble-click a pin to edit; its menu offers opacity and hanging.\nDrag shelf cards to reorder or export; hover for the full source.\nWhile drawing: Ctrl+F10 tools, Ctrl+F11 locked passthrough, Ctrl+plus/minus size.\nHold Shift for temporary passthrough; release or focus loss restores input.\nRestore tools/input through the floating bar, tray or recovery controls.\nEsc never stops recording."),"ScreenMark"));
+        Add(chinese ? "帮助" : "Help", () => System.Windows.MessageBox.Show(Ui.T($"PicoPeg 小木夹\n{CaptureLabel()}。拖动框选，单击吸附窗口，Esc 取消。\n贴图双击再次编辑，右键调整透明度或挂架。\n晾衣架拖动排序或拖出文件；悬停查看原图。\n绘制时 Ctrl+F10 显隐工具，Ctrl+F11 锁定穿透，Ctrl+加减调节。\nShift 按住临时穿透；松键或失焦恢复。\n隐藏工具或穿透时可从浮条、托盘或恢复控件找回。\nEsc 不会停止录屏。",$"PicoPeg\n{CaptureLabel()}. Drag to select, click to snap, Esc to cancel.\nDouble-click a pin to edit; its menu offers opacity and hanging.\nDrag shelf cards to reorder or export; hover for the full source.\nWhile drawing: Ctrl+F10 tools, Ctrl+F11 locked passthrough, Ctrl+plus/minus size.\nHold Shift for temporary passthrough; release or focus loss restores input.\nRestore tools/input through the floating bar, tray or recovery controls.\nEsc never stops recording."),"PicoPeg"));
         foreach (var effect in new[] { "highlight", "laser", "spotlight", "magnifier", "whiteboard", "guide", "draw", "keystrokes" })
         {
             var effectItem = (System.Windows.Forms.ToolStripMenuItem)Add(Ui.Action(effect), commands[effect]);
@@ -103,7 +103,7 @@ public sealed class App : System.Windows.Application
             closePinsItem.Enabled = togglePinsItem.Enabled = pins.Count > 0;
             restorePinItem.Enabled = lastPin != null;
         };
-        tray = new() { Text = "ScreenMark", Icon = System.Drawing.SystemIcons.Application, ContextMenuStrip = menu, Visible = true };
+        tray = new() { Text = "PicoPeg", Icon = System.Drawing.SystemIcons.Application, ContextMenuStrip = menu, Visible = true };
         if(lifecycle)Dispatcher.BeginInvoke(new Action(()=>LifecycleTest(directory)));
     }
 
@@ -160,7 +160,7 @@ public sealed class App : System.Windows.Application
         catch (Exception error)
         {
             quitting = false;
-            System.Windows.MessageBox.Show(error.Message, "ScreenMark");
+            System.Windows.MessageBox.Show(error.Message, "PicoPeg");
         }
     }
     protected override void OnSessionEnding(SessionEndingCancelEventArgs e){toolbar?.CloseForExit();base.OnSessionEnding(e);}
@@ -174,14 +174,14 @@ public sealed class App : System.Windows.Application
         active.Activate();
         return false;
     }
-    void RecordRegion(){if(recording!.IsBusy || !BeginSelectionRequest())return;var hidden=toolbar?.Suspend();try{new Selection(r=>{try{StartRecording(new(r.X,r.Y,r.Width,r.Height));}catch(Exception error){System.Windows.MessageBox.Show(error.Message,"ScreenMark");}finally{hidden?.Dispose();}},cancelled:()=>hidden?.Dispose()).Show();}catch{hidden?.Dispose();throw;}}
-    void StartRecording(System.Drawing.Rectangle region){if(recording!.IsBusy || !BeginSelectionRequest())return;var hidden=toolbar?.Suspend();try{recording.Start(region,RecordingDirectory,path=>{try{RecordingCompleted(path);}finally{hidden?.Dispose();}},error=>{hidden?.Dispose();System.Windows.MessageBox.Show(error,"ScreenMark");},()=>hidden?.Dispose());}catch{hidden?.Dispose();throw;}}
+    void RecordRegion(){if(recording!.IsBusy || !BeginSelectionRequest())return;var hidden=toolbar?.Suspend();try{new Selection(r=>{try{StartRecording(new(r.X,r.Y,r.Width,r.Height));}catch(Exception error){System.Windows.MessageBox.Show(error.Message,"PicoPeg");}finally{hidden?.Dispose();}},cancelled:()=>hidden?.Dispose()).Show();}catch{hidden?.Dispose();throw;}}
+    void StartRecording(System.Drawing.Rectangle region){if(recording!.IsBusy || !BeginSelectionRequest())return;var hidden=toolbar?.Suspend();try{recording.Start(region,RecordingDirectory,path=>{try{RecordingCompleted(path);}finally{hidden?.Dispose();}},error=>{hidden?.Dispose();System.Windows.MessageBox.Show(error,"PicoPeg");},()=>hidden?.Dispose());}catch{hidden?.Dispose();throw;}}
     string RecordingDirectory => DataPaths.OutputDirectory(settings.RecordingDirectory);
-    void RecordingCompleted(string path) {try{store ??= new(directory);store.Add(path);if(!quitting)ShowShelf();var files=new System.Collections.Specialized.StringCollection{path};if(settings.RecordingAutoCopy)System.Windows.Clipboard.SetFileDropList(files);}catch(Exception error){System.Windows.MessageBox.Show(error.Message,"ScreenMark");}}
+    void RecordingCompleted(string path) {try{store ??= new(directory);store.Add(path);if(!quitting)ShowShelf();var files=new System.Collections.Specialized.StringCollection{path};if(settings.RecordingAutoCopy)System.Windows.Clipboard.SetFileDropList(files);}catch(Exception error){System.Windows.MessageBox.Show(error.Message,"PicoPeg");}}
     void ConfigureHost() {
         bool registered;
         try { registered=LoginStartup.Enabled(); }
-        catch(Exception error) { System.Windows.MessageBox.Show(error.Message,"ScreenMark");return; }
+        catch(Exception error) { System.Windows.MessageBox.Show(error.Message,"PicoPeg");return; }
         settings.LaunchAtLogin=registered;
         var window=new HostPreferences(settings,commands.Keys);var command=window.Command;var key=window.Key;var startup=window.Startup;var language=window.LanguageChoice;var visible=window.Toolbar;var save=window.Save;
         save.Click+=(_,_)=>{var id=(string)command.SelectedValue;var old=settings.Shortcuts.GetValueOrDefault(id);var hadOld=settings.Shortcuts.ContainsKey(id);var original=System.Text.Json.JsonSerializer.Serialize(settings);bool saved=false;try{
@@ -196,7 +196,7 @@ public sealed class App : System.Windows.Application
             ScreenMark.Core.AtomicJson.Write(SettingsPath,settings);saved=true;
             if (registered != settings.LaunchAtLogin) LoginStartup.Set(settings.LaunchAtLogin);
             window.Close();
-        }catch(Exception error){var restored=System.Text.Json.JsonSerializer.Deserialize<ScreenMark.Core.Settings>(original)!;foreach(var property in typeof(ScreenMark.Core.Settings).GetProperties())if(property.CanWrite)property.SetValue(settings,property.GetValue(restored));toolbar?.ApplyVisibility(settings.ToolbarVisible);if(hotkeys.Remove(id,out var failed))failed.Dispose();try{if(hadOld)hotkeys[id]=new(old.Modifiers,old.Key,commands[id]);if(saved)ScreenMark.Core.AtomicJson.Write(SettingsPath,settings);}catch(Exception rollback){System.Windows.MessageBox.Show(rollback.Message,"ScreenMark restore");}System.Windows.MessageBox.Show(error.Message,"ScreenMark");}};window.ShowDialog();
+        }catch(Exception error){var restored=System.Text.Json.JsonSerializer.Deserialize<ScreenMark.Core.Settings>(original)!;foreach(var property in typeof(ScreenMark.Core.Settings).GetProperties())if(property.CanWrite)property.SetValue(settings,property.GetValue(restored));toolbar?.ApplyVisibility(settings.ToolbarVisible);if(hotkeys.Remove(id,out var failed))failed.Dispose();try{if(hadOld)hotkeys[id]=new(old.Modifiers,old.Key,commands[id]);if(saved)ScreenMark.Core.AtomicJson.Write(SettingsPath,settings);}catch(Exception rollback){System.Windows.MessageBox.Show(rollback.Message,"PicoPeg restore");}System.Windows.MessageBox.Show(error.Message,"PicoPeg");}};window.ShowDialog();
     }
     ScreenMark.Core.Store? store;
     Shelf? shelf;
@@ -227,19 +227,19 @@ public sealed class App : System.Windows.Application
         using (var graphics = System.Drawing.Graphics.FromImage(bitmap)) graphics.CopyFromScreen(bounds.Location, System.Drawing.Point.Empty, bounds.Size);
         using var stream = new MemoryStream(); bitmap.Save(stream, System.Drawing.Imaging.ImageFormat.Png); stream.Position = 0;
         var image = new BitmapImage(); image.BeginInit(); image.CacheOption = BitmapCacheOption.OnLoad; image.StreamSource = stream; image.EndInit(); image.Freeze();
-        if(settings.AutoSaveScreenshots){try{var folder=DataPaths.OutputDirectory(settings.ScreenshotDirectory);Directory.CreateDirectory(folder);OutputFiles.Save(image,Path.Combine(folder,"ScreenMark-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+"-"+Guid.NewGuid().ToString("N")+".png"));}catch(Exception error){System.Windows.MessageBox.Show(error.Message,"ScreenMark");}}
+        if(settings.AutoSaveScreenshots){try{var folder=DataPaths.OutputDirectory(settings.ScreenshotDirectory);Directory.CreateDirectory(folder);OutputFiles.Save(image,Path.Combine(folder,"PicoPeg-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+"-"+Guid.NewGuid().ToString("N")+".png"));}catch(Exception error){System.Windows.MessageBox.Show(error.Message,"PicoPeg");}}
         if(settings.AutoEditCapture)studio!.EditWithResult(image,HandleOutput);else new CaptureActions(image,HandleOutput,()=>studio!.EditWithResult(image,HandleOutput)).Show();
     }
     readonly List<Pin> pins = new();
     BitmapSource? lastPin;
     void ShowPin(BitmapSource image){var pin=new Pin(image,studio!,HandleOutput);pins.Add(pin);pin.Closed+=(_,_)=>{pins.Remove(pin);lastPin=pin.Source;};pin.Show();}
-    bool HandleOutput(BitmapSource result,string action){try{return TryHandleResult(result,action);}catch(Exception error){System.Windows.MessageBox.Show(error.Message,"ScreenMark");return false;}}
+    bool HandleOutput(BitmapSource result,string action){try{return TryHandleResult(result,action);}catch(Exception error){System.Windows.MessageBox.Show(error.Message,"PicoPeg");return false;}}
     bool TryHandleResult(BitmapSource result, string action) {
         if(action=="cancel")return false;
         if(action=="copy") { System.Windows.Clipboard.SetImage(result); return true; }
         if(action=="pin" || action=="apply") { ShowPin(result);return true; }
-        if(action=="save")return OutputFiles.SaveSelected(result,()=>{var dialog=new Microsoft.Win32.SaveFileDialog{Title=Ui.T("保存图像","Save image"),Filter=Ui.T("PNG 图像|*.png","PNG image|*.png"),FileName="ScreenMark.png"};PrepareDialog(dialog);return dialog.ShowDialog()==true?dialog.FileName:null;});
-        if(action=="hang"){store??=new(directory);OutputFiles.Hang(result,store);try{ShowShelf();}catch(Exception error){System.Windows.MessageBox.Show(error.Message,"ScreenMark");}return true;}
+        if(action=="save")return OutputFiles.SaveSelected(result,()=>{var dialog=new Microsoft.Win32.SaveFileDialog{Title=Ui.T("保存图像","Save image"),Filter=Ui.T("PNG 图像|*.png","PNG image|*.png"),FileName="PicoPeg.png"};PrepareDialog(dialog);return dialog.ShowDialog()==true?dialog.FileName:null;});
+        if(action=="hang"){store??=new(directory);OutputFiles.Hang(result,store);try{ShowShelf();}catch(Exception error){System.Windows.MessageBox.Show(error.Message,"PicoPeg");}return true;}
 
         return false;
     }

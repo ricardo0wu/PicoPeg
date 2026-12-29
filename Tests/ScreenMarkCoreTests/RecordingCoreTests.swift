@@ -105,6 +105,7 @@ struct RecordingCoreTests {
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
         let base = RecordingOutputNaming.makeFilename(date: Date(timeIntervalSince1970: 0))
+        #expect(base.hasPrefix("PicoPeg_Rec_"))
         let first = RecordingOutputNaming.resolveUniqueURL(in: dir, baseFilename: base)
         FileManager.default.createFile(atPath: first.path, contents: Data())
         let second = RecordingOutputNaming.resolveUniqueURL(in: dir, baseFilename: base)

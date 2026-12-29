@@ -259,7 +259,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         clearAnnotationsOnExit: Bool = false,
         autoFinishAnnotationAfterRegionCapture: Bool = false,
         autoSaveSessionScreenshots: Bool = false,
-        screenshotDirectoryPath: String = "~/Desktop/ScreenMark",
+        screenshotDirectoryPath: String = AppBrand.defaultScreenshotDirectory,
         clotheslineCollapsed: Bool = false,
         recordingCaptureSystemAudio: Bool = true,
         recordingCaptureMicrophone: Bool = false,
@@ -381,7 +381,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
 
     public var effectiveScreenshotDirectoryPath: String {
         screenshotDirectoryPath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            ? "~/Desktop/ScreenMark" : screenshotDirectoryPath
+            ? AppBrand.defaultScreenshotDirectory : screenshotDirectoryPath
     }
 
     public var effectiveRecordingDirectoryPath: String {

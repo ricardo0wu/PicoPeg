@@ -2,7 +2,7 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-APP_BUNDLE="${1:-$ROOT_DIR/build/ScreenMark.app}"
+APP_BUNDLE="${1:-$ROOT_DIR/build/PicoPeg.app}"
 
 if [[ ! -d "$APP_BUNDLE" ]]; then
   echo "Error: App bundle not found: $APP_BUNDLE" >&2
@@ -14,7 +14,7 @@ if [[ -z "${NOTARY_APPLE_ID:-}" || -z "${NOTARY_PASSWORD:-}" || -z "${NOTARY_TEA
   exit 0
 fi
 
-ZIP_PATH="$(mktemp -t screenmark-notarize).zip"
+ZIP_PATH="$(mktemp -t picopeg-notarize).zip"
 trap 'rm -f "$ZIP_PATH"' EXIT
 
 echo "[notarize] Creating upload zip..."

@@ -35,7 +35,7 @@ public sealed class RecordingController : IDisposable
         var rate=new ComboBox { ItemsSource=new[] {15,30,60},SelectedItem=fps,Margin=new Thickness(0,8,0,8) };panel.Children.Add(new TextBlock { Text=T("Frames per second","每秒帧数") });panel.Children.Add(rate);
         var button=new Button { Content=start==null?T("Save","保存"):T("Start recording","开始录制"),Margin=new Thickness(0,12,0,0),Padding=new Thickness(12,6,12,6) };
         panel.Children.Add(button);
-        options=new Window { Title=T("ScreenMark · Recording","ScreenMark · 录屏"),Content=panel,SizeToContent=SizeToContent.WidthAndHeight,WindowStartupLocation=WindowStartupLocation.CenterScreen,ResizeMode=ResizeMode.NoResize };
+        options=new Window { Title=T("PicoPeg · Recording","PicoPeg · 录屏"),Content=panel,SizeToContent=SizeToContent.WidthAndHeight,WindowStartupLocation=WindowStartupLocation.CenterScreen,ResizeMode=ResizeMode.NoResize };
         bool accepted=false;
         button.Click+=(_,_)=>{ system=s.IsChecked==true; microphone=m.IsChecked==true; cursor=c.IsChecked==true; fps=(int)rate.SelectedItem; new Preferences(system,microphone,cursor,fps).Save(); accepted=true; options.Close(); start?.Invoke(); };
         options.Closed+=(_,_)=>{ options=null; if(!accepted && IsBusy) Finish(null,null); };
@@ -47,7 +47,7 @@ public sealed class RecordingController : IDisposable
         options?.Close();
         terminal=new();stopping=false;preservePartial=false;temporary=destination=null;Preferences.Log("session-preflight");
         this.completed=completed; this.failed=failed; this.cancelled=cancelled; IsBusy=true;
-        try { var region=RecordingGeometry.Normalize(regionPx); var directory=DataPaths.OutputDirectory(outputDirectory); Directory.CreateDirectory(directory); destination=Path.Combine(directory,$"ScreenMark-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}.mp4"); temporary=destination+".partial.mp4"; ShowOptions(()=>Begin(region)); }
+        try { var region=RecordingGeometry.Normalize(regionPx); var directory=DataPaths.OutputDirectory(outputDirectory); Directory.CreateDirectory(directory); destination=Path.Combine(directory,$"PicoPeg-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}.mp4"); temporary=destination+".partial.mp4"; ShowOptions(()=>Begin(region)); }
         catch(Exception e) { Finish(null,e.Message); }
     }
     void Begin(Rectangle region)
@@ -69,7 +69,7 @@ public sealed class RecordingController : IDisposable
             var mute=new CheckBox { Content=T("Mute","静音"),Margin=new Thickness(12,0,0,0),VerticalAlignment=VerticalAlignment.Center }; row.Children.Add(mute); mute.Click+=(_,_)=>{try{recorder?.Audio(system&&mute.IsChecked!=true,microphone&&mute.IsChecked!=true);}catch(Exception e){Finish(null,e.Message);}};
             var clock=new System.Diagnostics.Stopwatch();
             var pause=new Button { Content=T("Pause","暂停"),Margin=new Thickness(10,0,0,0),Padding=new Thickness(10,6,10,6) };row.Children.Add(pause); bool paused=false; pause.Click+=(_,_)=>{ try { if(paused){recorder?.Resume();clock.Start();}else {recorder?.Pause();clock.Stop();}paused=!paused;pause.Content=paused?T("Resume","继续"):T("Pause","暂停"); }catch(Exception e){Finish(null,e.Message);} };
-            controls=new Window { Title="ScreenMark",Content=row,SizeToContent=SizeToContent.WidthAndHeight,Topmost=true,ResizeMode=ResizeMode.NoResize }; controls.SourceInitialized+=(_,_)=>RecordingFrame.Exclude(controls); controls.Closing+=(_,e)=>{ if(IsBusy) { e.Cancel=true; Stop(); } };
+            controls=new Window { Title="PicoPeg",Content=row,SizeToContent=SizeToContent.WidthAndHeight,Topmost=true,ResizeMode=ResizeMode.NoResize }; controls.SourceInitialized+=(_,_)=>RecordingFrame.Exclude(controls); controls.Closing+=(_,e)=>{ if(IsBusy) { e.Cancel=true; Stop(); } };
             controls.Show();frame.AttachControls(controls);
             clock.Start(); var timer=new DispatcherTimer(TimeSpan.FromSeconds(1),DispatcherPriority.Background,(_,_)=>time.Text=clock.Elapsed.ToString(@"hh\:mm\:ss"),dispatcher); controls.Closed+=(_,_)=>timer.Stop();
             Preferences.Log("capture-start");recorder.Record(temporary!,region,desktop,system,microphone,cursor,fps);
@@ -82,7 +82,7 @@ public sealed class RecordingController : IDisposable
         stopping=true;IsRecording=false;Preferences.Log("stop-requested");
         if (controls != null)
         {
-            if (controls.Title == "ScreenMark") controls.Title = T("Saving recording…", "正在保存录制…");
+            if (controls.Title == "PicoPeg") controls.Title = T("Saving recording…", "正在保存录制…");
             controls.IsEnabled = false;
         }
         timeout=new DispatcherTimer(TimeSpan.FromSeconds(20),DispatcherPriority.Background,(_,_)=>{timeout?.Stop();preservePartial=true;Finish(null,T("Recorder finalization timed out; partial recording retained for recovery.","录制收尾超时；已保留临时文件供恢复。")+" "+temporary);},dispatcher);

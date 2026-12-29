@@ -65,8 +65,8 @@
 "text_input.placeholder" = "Type text…";
 
 /* Menu Bar */
-"menubar.tooltip.active" = "ScreenMark (Active)";
-"menubar.tooltip.idle" = "ScreenMark Screen Annotation";
+"menubar.tooltip.active" = "PicoPeg (Active)";
+"menubar.tooltip.idle" = "PicoPeg Screen Annotation";
 "menubar.stop_annotate" = "Stop Screen Annotation";
 "menubar.start_annotate" = "Start Screen Annotation";
 "menubar.clean_annotate" = "Clean Annotation (Hide Toolbar)";
@@ -89,10 +89,10 @@
 "menubar.shortcuts_guide" = "Guide & Shortcuts Cheatsheet";
 "menubar.language" = "Language / 语言";
 "menubar.preferences" = "Preferences…";
-"menubar.quit" = "Quit ScreenMark";
+"menubar.quit" = "Quit PicoPeg";
 
 /* Status Banners & Windows */
-"preferences.window.title" = "ScreenMark Preferences";
+"preferences.window.title" = "PicoPeg Preferences";
 "banner.zoom_permission_required" = "Magnifier requires Screen Recording permission. Enable it in Preferences → General.";
 "banner.pass_through_enabled" = "Click-Through enabled (interact with underlying apps · Press Esc to resume drawing)";
 "banner.pass_through_disabled" = "Drawing mode resumed (Press Esc to toggle Click-Through)";
@@ -131,10 +131,10 @@
 "banner.no_closed_pins" = "No recently closed pinned screenshots to restore";
 "banner.shortcuts_reset" = "Restored default keyboard shortcuts";
 "banner.login_item_failed" = "Could not change the login item. %@";
-"banner.relaunch_failed" = "Could not relaunch ScreenMark. %@";
+"banner.relaunch_failed" = "Could not relaunch PicoPeg. %@";
 
 /* Errors */
-"error.screenshot.permission_required" = "Screen Recording permission is not active. Open Preferences → General, click Reset & Re-authorize, then relaunch ScreenMark.";
+"error.screenshot.permission_required" = "Screen Recording permission is not active. Open Preferences → General, click Reset & Re-authorize, then relaunch PicoPeg.";
 "error.screenshot.capture_failed" = "Screen capture failed (%@)";
 "error.screenshot.crop_out_of_bounds" = "Invalid selection area. Please drag a new region.";
 "error.screenshot.encode_failed" = "Failed to encode screenshot as PNG";
@@ -243,7 +243,7 @@
 "pin.tooltip.close" = "Close Pin (Esc / ⌘W)";
 
 /* Shortcuts Cheatsheet */
-"shortcuts.title" = "ScreenMark Guide & Shortcuts Cheatsheet";
+"shortcuts.title" = "PicoPeg Guide & Shortcuts Cheatsheet";
 "shortcuts.close" = "Close";
 "shortcuts.workflow_header" = "Annotate → Capture → Pin → Hang on Clothesline";
 "shortcuts.workflow.step1.title" = "1. Annotate";
@@ -294,7 +294,7 @@
 
 "prefs.general.section_behavior" = "General Behavior";
 "prefs.general.language" = "App Language";
-"prefs.general.launch_at_login" = "Launch ScreenMark at login";
+"prefs.general.launch_at_login" = "Launch PicoPeg at login";
 "prefs.general.show_toolbar" = "Show floating toolbar by default when annotating";
 "prefs.general.auto_finish_after_region" = "Exit annotation and clear canvas after region capture";
 "prefs.general.clear_on_exit" = "Clear annotations automatically on manual exit";
@@ -316,13 +316,13 @@
 "prefs.general.screen_recording_desc" = "Required for region/full-screen screenshots, region screen recording to MP4, and the Screen Magnifier. If still denied after an update, click Reset & Re-authorize.";
 "prefs.general.reset_and_reauthorize" = "Reset & Re-authorize";
 "prefs.general.reset_permission_title" = "Reset screen recording permission?";
-"prefs.general.reset_permission_message" = "ScreenMark will lose its current screen access. Allow it again in System Settings to resume capturing.";
+"prefs.general.reset_permission_message" = "PicoPeg will lose its current screen access. Allow it again in System Settings to resume capturing.";
 "prefs.general.granted" = "Granted";
 "prefs.general.open_system_settings" = "Open System Settings";
 "prefs.general.accessibility_title" = "Accessibility (Optional)";
 "prefs.general.accessibility_desc" = "Used for mouse click ripples and temporary Fn click-through while using other apps.";
 "prefs.general.refresh_permissions" = "Refresh Status";
-"prefs.general.relaunch_app" = "Relaunch ScreenMark";
+"prefs.general.relaunch_app" = "Relaunch PicoPeg";
 
 "prefs.annotate.section_colors" = "Colors & Gradients";
 "prefs.annotate.favorite_colors" = "Favorite Colors (Keys 1–5)";
@@ -426,7 +426,7 @@
 "recording.banner.copy_failed" = "Could not copy the video. Check that the file still exists.";
 "recording.banner.saved_copy_failed" = "Video saved. Could not copy it to the clipboard.";
 "recording.banner.missing" = "The recording file could not be found.";
-"recording.banner.quit_guard" = "Stop and save the recording before quitting ScreenMark.";
+"recording.banner.quit_guard" = "Stop and save the recording before quitting PicoPeg.";
 "recording.banner.move_failed" = "Could not move the recording area. Check the selection.";
 "recording.banner.failed" = "Recording failed: %@";
 "recording.banner.discarded" = "Recording discarded";
@@ -437,7 +437,7 @@
 "recording.completion.copy_video" = "Copy Video";
 "recording.completion.close" = "Close";
 "recording.alert.mic_denied.title" = "Microphone Access Denied";
-"recording.alert.mic_denied.message" = "ScreenMark needs microphone access to record voice during region screen recording. You can enable it in System Settings → Privacy & Security → Microphone, or continue without microphone.";
+"recording.alert.mic_denied.message" = "PicoPeg needs microphone access to record voice during region screen recording. You can enable it in System Settings → Privacy & Security → Microphone, or continue without microphone.";
 "recording.alert.mic_denied.open_settings" = "Open System Settings";
 "recording.alert.mic_denied.record_without_mic" = "Record Without Microphone";
 "region.bar.record" = "Record this region";

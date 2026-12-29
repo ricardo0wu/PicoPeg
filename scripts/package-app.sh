@@ -2,7 +2,7 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-APP_NAME="ScreenMark"
+APP_NAME="PicoPeg"
 BUNDLE_ID="com.screenmark.app"
 BUILD_DIR="$ROOT_DIR/build"
 APP_BUNDLE="$BUILD_DIR/${APP_NAME}.app"
@@ -13,8 +13,8 @@ BUILD_UNIVERSAL=false
 RUN_SELF_CHECK_UI=false
 SELF_CHECK_DIR=""
 APP_VERSION=""
-BUILD_NUMBER="${BUILD_NUMBER:-1}"
-SPARKLE_FEED_URL="${SPARKLE_FEED_URL:-https://github.com/ricardo0wu/ScreenMark/releases/latest/download/appcast.xml}"
+BUILD_NUMBER="${BUILD_NUMBER:-12}"
+SPARKLE_FEED_URL="${SPARKLE_FEED_URL:-https://github.com/ricardo0wu/PicoPeg/releases/latest/download/appcast.xml}"
 
 if [[ -f "$ROOT_DIR/VERSION" ]]; then
   APP_VERSION="$(tr -d '[:space:]' < "$ROOT_DIR/VERSION")"
@@ -142,7 +142,7 @@ echo "[3/6] Assembling ${APP_NAME}.app bundle..."
 cp "$BIN_PATH" "$APP_BUNDLE/Contents/MacOS/${APP_NAME}"
 chmod +x "$APP_BUNDLE/Contents/MacOS/${APP_NAME}"
 
-RESOURCE_BUNDLE_PATH="$ROOT_DIR/.build/release/ScreenMark_ScreenMarkCore.bundle"
+RESOURCE_BUNDLE_PATH="$ROOT_DIR/.build/release/PicoPeg_ScreenMarkCore.bundle"
 if [[ -d "$RESOURCE_BUNDLE_PATH" ]]; then
   cp -R "$RESOURCE_BUNDLE_PATH" "$APP_BUNDLE/Contents/Resources/"
 fi
@@ -156,12 +156,13 @@ for LOCALE in en zh-Hans; do
 done
 
 cat > "$APP_BUNDLE/Contents/Resources/en.lproj/InfoPlist.strings" <<'EOF'
-"NSScreenCaptureUsageDescription" = "ScreenMark needs Screen Recording permission for full-screen and region screenshots, region screen recording to MP4, and the real-time Screen Magnifier.";
-"NSMicrophoneUsageDescription" = "ScreenMark can optionally record your microphone during region screen recording for voice narration. You can turn this off in the recording toolbar.";
+"NSScreenCaptureUsageDescription" = "PicoPeg needs Screen Recording permission for full-screen and region screenshots, region screen recording to MP4, and the real-time Screen Magnifier.";
+"NSMicrophoneUsageDescription" = "PicoPeg can optionally record your microphone during region screen recording for voice narration. You can turn this off in the recording toolbar.";
 EOF
 
 cat > "$APP_BUNDLE/Contents/Resources/zh-Hans.lproj/InfoPlist.strings" <<'EOF'
-"NSScreenCaptureUsageDescription" = "ScreenMark 需要录屏权限，用于全屏/框选截图、框选区域录屏（导出 MP4）以及实时屏幕放大镜。";
+"CFBundleDisplayName" = "PicoPeg 小木夹";
+"NSScreenCaptureUsageDescription" = "PicoPeg 需要录屏权限，用于全屏/框选截图、框选区域录屏（导出 MP4）以及实时屏幕放大镜。";
 "NSMicrophoneUsageDescription" = "区域录屏时可选择录制麦克风以配音讲解；可在录屏工具栏中关闭。仅在你开启麦克风时才会访问。";
 EOF
 
@@ -204,9 +205,9 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<EOF
     <key>NSHighResolutionCapable</key>
     <true/>
     <key>NSScreenCaptureUsageDescription</key>
-    <string>ScreenMark needs Screen Recording permission for full-screen and region screenshots, region screen recording to MP4, and the real-time Screen Magnifier.</string>
+    <string>PicoPeg needs Screen Recording permission for full-screen and region screenshots, region screen recording to MP4, and the real-time Screen Magnifier.</string>
     <key>NSMicrophoneUsageDescription</key>
-    <string>ScreenMark can optionally record your microphone during region screen recording for voice narration. You can turn this off in the recording toolbar.</string>
+    <string>PicoPeg can optionally record your microphone during region screen recording for voice narration. You can turn this off in the recording toolbar.</string>
     <key>SUFeedURL</key>
     <string>${SPARKLE_FEED_URL}</string>
     <key>SUEnableAutomaticChecks</key>
