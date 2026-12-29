@@ -39,3 +39,7 @@ if (PixelRect.OnRelease(130,340,820,580,scene) != new PixelRect(130,340,690,240)
     PixelRect.OnRelease(130,340,131,580,scene) == scene)
     throw new Exception("mouse-up must use the drag bounds and snap only clicks");
 Console.WriteLine("PASS selection release, reverse drag, click snap and narrow drag");
+if(Shortcut.Parse("ctrl + shift + f8") != Shortcut.Parse("Ctrl+Shift+F8") ||
+    Shortcut.Parse("CtRl+AlT+f24").ToString() != "Ctrl+Alt+F24")
+    throw new Exception("function shortcut case handling");
+Console.WriteLine("PASS function-key shortcuts accept lowercase input and normalize the label");

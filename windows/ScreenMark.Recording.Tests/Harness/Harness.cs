@@ -28,13 +28,13 @@ internal static class Harness
             return app.Run();
         }
         using var controller=new RecordingController(false);
-        if(args.Length==2&&(args[0]=="--isolated-self-check"||args[0]=="--isolated-self-check-static-red"))
+        if(args.Length==2 && args[0] is "--isolated-self-check" or "--isolated-self-check-static-red" or "--isolated-exit-check" or "--isolated-collision-check")
         {
             var folder=System.IO.Path.GetFullPath(args[1]);
             app.Startup+=async(_,_)=>
             {
                 int code=2;string? error=null;
-                try{code=await IsolatedSelfCheck.Run(controller,folder,args[0]=="--isolated-self-check-static-red");}
+                try{code=await IsolatedSelfCheck.Run(controller,folder,args[0]);}
                 catch(Exception e){error=e.GetType().Name+": "+e.Message;}
                 code=WriteResult(folder,code,args[0],error);app.Shutdown(code);
             };

@@ -6,6 +6,22 @@ namespace ScreenMark.Studio;
 
 internal static class DocumentRenderer
 {
+    static FormattedText Label(Mark mark, Brush brush) => new(mark.Text, CultureInfo.CurrentUICulture,
+        FlowDirection.LeftToRight, new Typeface("Segoe UI"),
+        mark.Tool == "N" ? 20 : mark.FontSize > 0 ? mark.FontSize : Math.Max(14, mark.Width * 5),
+        mark.Tool == "N" ? Brushes.White : brush, 1);
+
+    internal static bool HitTest(Mark mark, PixelPoint point)
+    {
+        if (mark.Tool != "T") return mark.Hit(point);
+        // A text mark stores its origin only. Use the same multiline metrics that draw its glyphs.
+        var origin = mark.Points[0];
+        var text = Label(mark, Brushes.Black);
+        const double gap = 3;
+        return point.X >= origin.X - gap && point.X <= origin.X + text.Width + gap &&
+               point.Y >= origin.Y - gap && point.Y <= origin.Y + text.Height + gap;
+    }
+
     internal static Brush Brush(string color)
     {
         var stops = color.Split('|');
@@ -80,7 +96,7 @@ internal static class DocumentRenderer
             case "T":
             case "N":
                 if (m.Tool == "N") dc.DrawEllipse(brush, null, a, 18, 18);
-                var text = new FormattedText(m.Text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, new Typeface("Segoe UI"), m.Tool == "N" ? 20 : m.FontSize > 0 ? m.FontSize : Math.Max(14, m.Width * 5), m.Tool == "N" ? Brushes.White : brush, 1);
+                var text = Label(m, brush);
                 dc.DrawText(text, m.Tool == "N" ? new Point(a.X - text.Width / 2, a.Y - text.Height / 2) : a);
                 break;
             default:

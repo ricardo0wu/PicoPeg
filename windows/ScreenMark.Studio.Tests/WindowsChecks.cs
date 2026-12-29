@@ -244,6 +244,110 @@ internal static class WindowsChecks
             StartText();
             if (board.TestDocument.Marks.Length != 0) throw new Exception("cancelled text was committed");
         });
+        EditorWindow OpenBoard()
+        {
+            var editor = new EditorWindow(source, (_, _) => { }, false, () => new Preferences(), whiteboard: true, testMode: true);
+            editor.Show();
+            editor.UpdateLayout();
+            return editor;
+        }
+        Button ToolbarButton(EditorWindow w, string label) => Find<Button>(w).Single(b => Equals(b.Content, label) || Equals(b.ToolTip, label));
+        void Click(EditorWindow w, string label)
+        {
+            var button = ToolbarButton(w, label);
+            button.Focus();
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        }
+        void Press(UIElement target, Key key)
+        {
+            var args = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(target), 0, key)
+                { RoutedEvent = Keyboard.PreviewKeyDownEvent };
+            target.RaiseEvent(args);
+            if (!args.Handled) throw new Exception("editor missed " + key);
+        }
+        void ClickCanvas(EditorWindow w)
+        {
+            var canvas = Find<Canvas>(w).Single(c => c.Children.OfType<Image>().Any());
+            canvas.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left)
+                { RoutedEvent = UIElement.MouseLeftButtonDownEvent });
+            w.UpdateLayout();
+        }
+        TextBox StartDraft(EditorWindow w)
+        {
+            Click(w, "Text (T)");
+            ClickCanvas(w);
+            var input = Find<TextBox>(w).Single(t => t.AcceptsReturn);
+            if (!input.IsKeyboardFocusWithin) throw new Exception("draft was not focused");
+            input.Text = "draft";
+            return input;
+        }
+        CheckCase("toolbar Escape cancels only the text draft", () =>
+        {
+            var w = OpenBoard();
+            w.AddTestMark(new Mark("L", [new(2, 2), new(20, 20)], "#FFFF0000", 2));
+            var input = StartDraft(w);
+            Click(w, "Gradient");
+            Press(ToolbarButton(w, "Gradient"), Key.Escape);
+            if (!w.IsVisible || input.IsVisible || w.TestDocument.Marks.Length != 1)
+                throw new Exception($"window={w.IsVisible}, draft={input.IsVisible}, marks={w.TestDocument.Marks.Length}");
+            Press(ToolbarButton(w, "Gradient"), Key.Escape);
+            if (w.IsVisible) throw new Exception("second Escape must close the editor");
+        });
+        CheckCase("clear includes pending text and Undo restores it once", () =>
+        {
+            var w = OpenBoard();
+            var input = StartDraft(w);
+            Click(w, "Clear");
+            if (input.IsVisible || w.TestDocument.Marks.Length != 0) throw new Exception("draft survived Clear");
+            Click(w, "Undo");
+            if (w.TestDocument.Marks.Single().Text != "draft") throw new Exception("draft was not recoverable");
+            Click(w, "Redo");
+            if (w.TestDocument.Marks.Length != 0) throw new Exception("redo did not clear");
+        });
+        CheckCase("solid color can be selected again after gradient", () =>
+        {
+            var w = OpenBoard();
+            var colors = Find<ComboBox>(w).Single(c => c.SelectedItem as string == "#FFFF4500");
+            Click(w, "Gradient");
+            colors.SelectedItem = "#FFFF4500";
+            Click(w, "Number (N)");
+            ClickCanvas(w);
+            if (w.TestDocument.Marks.Single().Color != "#FFFF4500") throw new Exception("previous solid color still selects a gradient");
+        });
+        CheckCase("number does not repeat after removing an earlier marker", () =>
+        {
+            var w = OpenBoard();
+            foreach (var n in new[] { "1", "3" }) w.AddTestMark(new Mark("N", [new(10, 10)], "#FFFF0000", 4, n));
+            Click(w, "Number (N)");
+            ClickCanvas(w);
+            if (w.TestDocument.Marks.Last().Text != "4") throw new Exception("next number=" + w.TestDocument.Marks.Last().Text);
+        });
+        CheckCase("text selection follows the complete multiline label", () =>
+        {
+            var label = new Mark("T", [new(10, 20)], "#FF112233", 4, "ScreenMark\n第二行文字", 24);
+            if (!DocumentRenderer.HitTest(label, new(65, 61)) || DocumentRenderer.HitTest(label, new(65, 130)) ||
+                DocumentRenderer.HitTest(label, new(250, 24))) throw new Exception("multiline text hit bounds");
+        });
+        CheckCase("reopening text preserves the mark style and empty edit removes the mark", () =>
+        {
+            var w = OpenBoard();
+            var input = StartDraft(w);
+            Press(input, Key.Enter);
+            var before = w.TestDocument.Marks.Single();
+            Click(w, "Gradient");
+            ClickCanvas(w);
+            if (input.Text != "draft") throw new Exception("text was not reopened");
+            input.Text = "revised";
+            Press(input, Key.Enter);
+            var revised = w.TestDocument.Marks.Single();
+            if (revised.Text != "revised" || revised.Color != before.Color || revised.FontSize != before.FontSize)
+                throw new Exception("re-edit changed the original label style");
+            ClickCanvas(w);
+            input.Clear();
+            Press(input, Key.Enter);
+            if (w.TestDocument.Marks.Length != 0 || !w.TestUndo() || w.TestDocument.Marks.Single() != revised)
+                throw new Exception("clearing text did not delete the mark reversibly");
+        });
         CheckCase("presentation commands", () =>
         {
             if (studio.TryExecutePresentationCommand("sizeUp")) throw new Exception("size consumed without effect");

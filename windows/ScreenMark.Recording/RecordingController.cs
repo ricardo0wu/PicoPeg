@@ -18,6 +18,7 @@ public sealed class RecordingController : IDisposable
     bool disposed, system = true, microphone, cursor = true;
     int fps=30;
     bool stopping,preservePartial;
+    TaskCompletionSource? exitCompletion;
     DispatcherTimer? timeout;
     RecordingTerminalGate terminal=new();
     public bool IsRecording { get; private set; }
@@ -43,7 +44,7 @@ public sealed class RecordingController : IDisposable
     {
         dispatcher.VerifyAccess(); ObjectDisposedException.ThrowIf(disposed,this); if(IsBusy) throw new InvalidOperationException("Recording is busy");
         options?.Close();
-        terminal=new();stopping=false;preservePartial=false;Preferences.Log("session-preflight");
+        terminal=new();stopping=false;preservePartial=false;temporary=destination=null;Preferences.Log("session-preflight");
         this.completed=completed; this.failed=failed; this.cancelled=cancelled; IsBusy=true;
         try { var region=RecordingGeometry.Normalize(regionPx); var directory=DataPaths.OutputDirectory(outputDirectory); Directory.CreateDirectory(directory); destination=Path.Combine(directory,$"ScreenMark-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}.mp4"); temporary=destination+".partial.mp4"; ShowOptions(()=>Begin(region)); }
         catch(Exception e) { Finish(null,e.Message); }
@@ -78,17 +79,49 @@ public sealed class RecordingController : IDisposable
     {
         dispatcher.VerifyAccess(); if(!IsBusy || recorder==null || stopping)return;
         stopping=true;IsRecording=false;Preferences.Log("stop-requested");
+        if (controls != null)
+        {
+            if (controls.Title == "ScreenMark") controls.Title = T("Saving recording…", "正在保存录制…");
+            controls.IsEnabled = false;
+        }
         timeout=new DispatcherTimer(TimeSpan.FromSeconds(20),DispatcherPriority.Background,(_,_)=>{timeout?.Stop();preservePartial=true;Finish(null,T("Recorder finalization timed out; partial recording retained for recovery.","录制收尾超时；已保留临时文件供恢复。")+" "+temporary);},dispatcher);
         try { recorder.Stop(); } catch(Exception e) { Finish(null,e.Message); }
     }
+
+    public Task StopForExitAsync()
+    {
+        dispatcher.VerifyAccess();
+        if (!IsBusy) return Task.CompletedTask;
+        if (recorder == null)
+        {
+            options?.Close();
+            return Task.CompletedTask;
+        }
+        // Keep the dispatcher alive for the native completion event and the host's file callback.
+        var completion = exitCompletion ??= new(TaskCreationOptions.RunContinuationsAsynchronously);
+        Stop();
+        return completion.Task;
+    }
+
     void Finish(string? path,string? error)
     {
-        if(!IsBusy || !terminal.TryFinish())return;timeout?.Stop();timeout=null;Preferences.Log(path!=null?"session-complete":error!=null?"session-failed":"session-cancelled"); IsBusy=false; IsRecording=false;
+        if(!IsBusy || !terminal.TryFinish())return;timeout?.Stop();timeout=null;IsBusy=false; IsRecording=false;
+        var exit = exitCompletion;
+        exitCompletion = null;
         var retired=recorder;recorder=null; var cleanup=path==null&&!preservePartial?temporary:null; if(retired!=null) _=Task.Run(()=>{try{retired.Dispose();if(cleanup!=null)File.Delete(cleanup);}catch{Preferences.Log("backend-cleanup-failed");}}); frame?.Close(); frame=null; controls?.Close(); controls=null; options?.Close(); options=null;
-        try { if(path!=null && temporary!=null && destination!=null) File.Move(temporary,destination,false); } catch(Exception e) { path=null;error=e.Message; }
-        if(path==null && temporary!=null && !preservePartial) { try { File.Delete(temporary); } catch { } }
+        try { if(path!=null && temporary!=null && destination!=null) File.Move(temporary,destination,false); }
+        catch(Exception e)
+        {
+            path = null;
+            error = e.Message;
+            if (File.Exists(temporary))
+                error += Environment.NewLine + T("Recording retained at ", "录制文件已保留在 ") + temporary;
+        }
+        if(cleanup!=null) { try { File.Delete(cleanup); } catch { } }
+        Preferences.Log(path!=null?"session-complete":error!=null?"session-failed":"session-cancelled");
         var ok=completed;var fail=failed;var cancel=cancelled;completed=null;failed=null;cancelled=null;
-        if(path!=null)ok?.Invoke(destination!);else if(error!=null)fail?.Invoke(error);else cancel?.Invoke();
+        try { if(path!=null)ok?.Invoke(destination!);else if(error!=null)fail?.Invoke(error);else cancel?.Invoke(); }
+        finally { exit?.TrySetResult(); }
     }
     internal void StartWindowForSelfCheck(IntPtr hwnd,string folder,Action<string> success,Action<string> failure)
     {

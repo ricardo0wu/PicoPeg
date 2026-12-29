@@ -46,7 +46,7 @@ internal sealed class EditorWindow : Window
     double width;
     int selected = -1;
     PixelPoint start;
-    Mark? original;
+    Mark? original, editingText;
     bool dragging, beautify;
     double zoom = 1;
     string T(string en, string zh) => chinese ? zh : en;
@@ -173,12 +173,26 @@ internal sealed class EditorWindow : Window
             ItemsSource = new[] { "#FFFF4500", "#FFFFD700", "#FF32CD32", "#FF00BFFF", "#FFFFFFFF", "#FF000000" },
             SelectedItem = color
         };
+        void ChangeColor(string value)
+        {
+            color = value;
+            if (text.IsVisible)
+            {
+                text.Foreground = DocumentRenderer.Brush(value);
+                if (editingText != null) editingText = editingText with { Color = value };
+            }
+            SaveDrawingPreferences();
+        }
         colors.SelectionChanged += (_, _) =>
         {
-            if (colors.SelectedItem is string c) { color = c; SaveDrawingPreferences(); }
+            if (colors.SelectedItem is string c) ChangeColor(c);
         };
         bar.Children.Add(colors);
-        Button(T("Gradient", "渐变"), () => { color = StrokeStyles.Next(color); SaveDrawingPreferences(); });
+        Button(T("Gradient", "渐变"), () =>
+        {
+            colors.SelectedIndex = -1;
+            ChangeColor(StrokeStyles.Next(color));
+        });
         var widths = new Slider
         {
             Minimum = 1,
@@ -201,7 +215,11 @@ internal sealed class EditorWindow : Window
         Button(T("Delete", "删除"), Delete);
         Button(T("Clear", "清空"), () =>
         {
-            history.Set(new Document([])); Refresh();
+            CommitText();
+            selected = -1;
+            if (history.Current.Marks.Length == 0) return;
+            history.Set(new Document([]));
+            Refresh();
         });
         Button("−", () => SetZoom(zoom / 1.25));
         Button("+", () => SetZoom(zoom * 1.25));
@@ -304,12 +322,7 @@ internal sealed class EditorWindow : Window
         }
         text.PreviewKeyDown += (_, e) =>
         {
-            if (e.Key == Key.Escape)
-            {
-                text.Visibility = Visibility.Collapsed;
-                e.Handled = true;
-            }
-            else if (e.Key == Key.Enter && Keyboard.Modifiers != ModifierKeys.Shift)
+            if (e.Key == Key.Enter && Keyboard.Modifiers != ModifierKeys.Shift)
             {
                 CommitText();
                 e.Handled = true;
@@ -317,23 +330,32 @@ internal sealed class EditorWindow : Window
         };
         PreviewKeyDown += (_, e) =>
         {
-            if (Keyboard.FocusedElement is System.Windows.Controls.Primitives.TextBoxBase) return;
-            if (text.IsVisible && Keyboard.Modifiers.HasFlag(ModifierKeys.Control)) return;
             if (e.Key == Key.Escape)
             {
-                Finish("cancel");
+                if (bar.Children.OfType<ComboBox>().Any(c => c.IsDropDownOpen)) return;
+                if (text.IsVisible)
+                {
+                    text.Visibility = Visibility.Collapsed;
+                    editingText = null;
+                    selected = -1;
+                }
+                else if (Keyboard.FocusedElement is System.Windows.Controls.Primitives.TextBoxBase) return;
+                else Finish("cancel");
                 e.Handled = true;
                 return;
             }
-            if (Keyboard.Modifiers == ModifierKeys.Control)
+            if (Keyboard.FocusedElement is System.Windows.Controls.Primitives.TextBoxBase) return;
+            if (text.IsVisible && Keyboard.Modifiers.HasFlag(ModifierKeys.Control)) return;
+            if (Keyboard.Modifiers == ModifierKeys.Control ||
+                (Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && e.Key == Key.Z))
             {
-                if (e.Key == Key.Z)
+                if (e.Key == Key.Z && Keyboard.Modifiers == ModifierKeys.Control)
                 {
                     history.Undo();
                     Refresh();
                     e.Handled = true;
                 }
-                if (e.Key == Key.Y)
+                else if (e.Key is Key.Y or Key.Z)
                 {
                     history.Redo();
                     Refresh();
@@ -441,7 +463,7 @@ internal sealed class EditorWindow : Window
             Refresh();
         }
         start = Position(e);
-        selected = Array.FindLastIndex(history.Current.Marks, m => m.Hit(start));
+        selected = Array.FindLastIndex(history.Current.Marks, m => DocumentRenderer.HitTest(m, start));
         if (desktop && !testMode && tool is "M" or "B")
         {
             var bounds = DesktopBounds.Read();
@@ -458,19 +480,21 @@ internal sealed class EditorWindow : Window
             text.IsUndoEnabled = false;
             if (selected >= 0 && history.Current.Marks[selected].Tool == "T")
             {
-                var mark = history.Current.Marks[selected];
-                start = mark.Points[0];
-                text.Text = mark.Text;
+                editingText = history.Current.Marks[selected];
+                start = editingText.Points[0];
+                text.Text = editingText.Text;
             }
             else
             {
                 selected = -1;
+                editingText = null;
                 text.Text = "";
             }
             text.IsUndoEnabled = true;
             Canvas.SetLeft(textLayer, start.X);
             Canvas.SetTop(textLayer, start.Y);
-            text.FontSize = preferences().TextFontSize; text.Foreground = DocumentRenderer.Brush(color);
+            text.FontSize = editingText is { FontSize: > 0 } ? editingText.FontSize : preferences().TextFontSize;
+            text.Foreground = DocumentRenderer.Brush(editingText?.Color ?? color);
             text.Visibility = Visibility.Visible;
             e.Handled = true;
             text.Focus();
@@ -480,7 +504,9 @@ internal sealed class EditorWindow : Window
         }
         if (tool == "N")
         {
-            history.Set(history.Current.Add(new Mark(tool, [start], color, width, (history.Current.Marks.Count(m => m.Tool == "N") + 1).ToString())));
+            int last = history.Current.Marks.Where(m => m.Tool == "N")
+                .Select(m => int.TryParse(m.Text, out int n) ? n : 0).DefaultIfEmpty().Max();
+            history.Set(history.Current.Add(new Mark(tool, [start], color, width, (last + 1).ToString())));
             Refresh();
             return;
         }
@@ -538,10 +564,20 @@ internal sealed class EditorWindow : Window
     {
         if (text.Visibility != Visibility.Visible) return;
         text.Visibility = Visibility.Collapsed;
-        if (!string.IsNullOrWhiteSpace(text.Text))
+        if (editingText != null)
         {
-            var mark = new Mark("T", [start], color, width, text.Text, preferences().TextFontSize);
-            history.Set(selected >= 0 ? history.Current.Replace(selected, mark) : history.Current.Add(mark));
+            var mark = editingText with { Text = text.Text };
+            if (string.IsNullOrWhiteSpace(text.Text))
+            {
+                history.Set(history.Current.Remove(selected));
+                selected = -1;
+            }
+            else if (mark != history.Current.Marks[selected]) history.Set(history.Current.Replace(selected, mark));
+            editingText = null;
+        }
+        else if (!string.IsNullOrWhiteSpace(text.Text))
+        {
+            history.Set(history.Current.Add(new Mark("T", [start], color, width, text.Text, text.FontSize)));
         }
         Refresh();
     }

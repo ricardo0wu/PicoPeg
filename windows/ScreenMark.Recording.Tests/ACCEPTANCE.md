@@ -47,6 +47,12 @@ No interaction is required after this explicit command. It creates one uniquely 
 
 This is **not** the true screen-region pan test: JSON explicitly sets ScreenRegionPanVerified=false. It verifies silent single-window capture/encode/finalization/decode only. The GUI's separate explicit real recording + decode self-check creates a red/green test scene, records a 120px region, moves the capture region mid-recording, and verifies decoded colors; select desired audio switches in its preflight. It emits evidence.json and before/after PNGs. Audio HasAudio confirms an audio stream, not source mix or audible synchronization; those still require the manual audio matrix. None of these Windows tests were run by this worker, and no VM was accessed.
 
+### Exit and file conflicts / 退出与文件冲突
+
+Run the same owned-window fixture with `--isolated-exit-check` or `--isolated-collision-check` and a separate empty output directory. The exit check requests shutdown twice and verifies that both requests wait for the terminal callback. The collision check reserves the final filename using a new test file, checks that its contents survive and the error identifies the retained recording, then decodes the retained MP4. Neither mode records desktop pixels or audio.
+
+分别指定全新的输出目录。退出检查连续发出两次退出请求，确认回调已经完成。重名检查用测试文件占住最终文件名，核对原文件和恢复路径，再解码保留下来的视频。两种模式只录制测试自己的窗口，关闭所有音频。
+
 ## Decoder correction: exact samples instead of playback cache (2026-12-26)
 
 The original Windows run produced a valid 640×480 H.264 silent video with 219 frames (7.3s), while both MediaPlayer render snapshots read stale red pixels. The acceptance harness now uses Windows **Media Foundation synchronous IMFSourceReader.ReadSample**, CPU RGB32 conversion and the returned sample PTS. It decodes sequentially to end-of-stream, keeping only requested frames; there is no seek, playback, RenderTargetBitmap, render surface cache, or fixed decoding delay. All COM/MF resources are released on the decoding thread. No external decoder is shipped or required.

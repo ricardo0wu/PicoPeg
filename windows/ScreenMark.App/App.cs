@@ -97,7 +97,7 @@ public sealed class App : System.Windows.Application
         for(int round=0;round<3;round++){
             commands["clothesline"]();shelf!.Close();
             foreach(var action in new[]{"pin","hang"}){
-                var popup=new CaptureActions(image,HandleResult,()=>studio!.EditWithResult(image,HandleOutput));popup.Show();popup.Activate();await System.Threading.Tasks.Task.Delay(150);
+                var popup=new CaptureActions(image,HandleOutput,()=>studio!.EditWithResult(image,HandleOutput));popup.Show();popup.Activate();await System.Threading.Tasks.Task.Delay(150);
                 var panel=(StackPanel)popup.Content;var bar=(WrapPanel)panel.Children[1];var button=bar.Children.OfType<Button>().Single(b=>(string)b.Content==Ui.Action(action));
                 button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await System.Threading.Tasks.Task.Delay(150);
                 if(action=="pin"&&!pins.Any(p=>p.IsVisible))throw new InvalidOperationException("Pin missing");
@@ -111,13 +111,29 @@ public sealed class App : System.Windows.Application
         if(new ScreenMark.Core.Store(root).Items.Count!=3)throw new InvalidOperationException("Restart persistence missing");
         log.AppendLine("PASS persisted shelf reload");
     }catch(Exception error){log.AppendLine("FAIL "+error);}finally{File.WriteAllText(Path.Combine(root,"lifecycle.txt"),log.ToString());toolbar?.CloseForExit();Shutdown(log.ToString().Contains("FAIL")?1:0);}}
-    void Quit(){toolbar?.CloseForExit();Shutdown();}
+    bool quitting;
+    async void Quit()
+    {
+        if (quitting) return;
+        quitting = true;
+        try
+        {
+            if (recording != null) await recording.StopForExitAsync();
+            toolbar?.CloseForExit();
+            Shutdown();
+        }
+        catch (Exception error)
+        {
+            quitting = false;
+            System.Windows.MessageBox.Show(error.Message, "ScreenMark");
+        }
+    }
     protected override void OnSessionEnding(SessionEndingCancelEventArgs e){toolbar?.CloseForExit();base.OnSessionEnding(e);}
     void ToggleToolbar(){settings.ToolbarVisible=!settings.ToolbarVisible;toolbar?.ApplyVisibility(settings.ToolbarVisible);ScreenMark.Core.AtomicJson.Write(SettingsPath,settings);}
     void RecordRegion(){if(recording!.IsBusy)return;var hidden=toolbar?.Suspend();try{new Selection(r=>{try{StartRecording(new(r.X,r.Y,r.Width,r.Height));}catch(Exception error){System.Windows.MessageBox.Show(error.Message,"ScreenMark");}finally{hidden?.Dispose();}},cancelled:()=>hidden?.Dispose()).Show();}catch{hidden?.Dispose();throw;}}
     void StartRecording(System.Drawing.Rectangle region){if(recording!.IsBusy)return;var hidden=toolbar?.Suspend();try{recording.Start(region,RecordingDirectory,path=>{try{RecordingCompleted(path);}finally{hidden?.Dispose();}},error=>{hidden?.Dispose();System.Windows.MessageBox.Show(error,"ScreenMark");},()=>hidden?.Dispose());}catch{hidden?.Dispose();throw;}}
     string RecordingDirectory => DataPaths.OutputDirectory(settings.RecordingDirectory);
-    void RecordingCompleted(string path) {try{store ??= new(directory);store.Add(path);ShowShelf();var files=new System.Collections.Specialized.StringCollection{path};if(settings.RecordingAutoCopy)System.Windows.Clipboard.SetFileDropList(files);}catch(Exception error){System.Windows.MessageBox.Show(error.Message,"ScreenMark");}}
+    void RecordingCompleted(string path) {try{store ??= new(directory);store.Add(path);if(!quitting)ShowShelf();var files=new System.Collections.Specialized.StringCollection{path};if(settings.RecordingAutoCopy)System.Windows.Clipboard.SetFileDropList(files);}catch(Exception error){System.Windows.MessageBox.Show(error.Message,"ScreenMark");}}
     void ConfigureHost() {
         bool registered;
         try { registered=LoginStartup.Enabled(); }
@@ -166,12 +182,11 @@ public sealed class App : System.Windows.Application
         using var stream = new MemoryStream(); bitmap.Save(stream, System.Drawing.Imaging.ImageFormat.Png); stream.Position = 0;
         var image = new BitmapImage(); image.BeginInit(); image.CacheOption = BitmapCacheOption.OnLoad; image.StreamSource = stream; image.EndInit(); image.Freeze();
         if(settings.AutoSaveScreenshots){try{var folder=DataPaths.OutputDirectory(settings.ScreenshotDirectory);Directory.CreateDirectory(folder);OutputFiles.Save(image,Path.Combine(folder,"ScreenMark-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+"-"+Guid.NewGuid().ToString("N")+".png"));}catch(Exception error){System.Windows.MessageBox.Show(error.Message,"ScreenMark");}}
-        if(settings.AutoEditCapture)studio!.EditWithResult(image,HandleOutput);else new CaptureActions(image,HandleResult,()=>studio!.EditWithResult(image,HandleOutput)).Show();
+        if(settings.AutoEditCapture)studio!.EditWithResult(image,HandleOutput);else new CaptureActions(image,HandleOutput,()=>studio!.EditWithResult(image,HandleOutput)).Show();
     }
     readonly List<Pin> pins = new();
     BitmapSource? lastPin;
     void ShowPin(BitmapSource image){var pin=new Pin(image,studio!,HandleOutput);pins.Add(pin);pin.Closed+=(_,_)=>{pins.Remove(pin);lastPin=pin.Source;};pin.Show();}
-    void HandleResult(BitmapSource result,string action)=>HandleOutput(result,action);
     bool HandleOutput(BitmapSource result,string action){try{return TryHandleResult(result,action);}catch(Exception error){System.Windows.MessageBox.Show(error.Message,"ScreenMark");return false;}}
     bool TryHandleResult(BitmapSource result, string action) {
         if(action=="cancel")return false;

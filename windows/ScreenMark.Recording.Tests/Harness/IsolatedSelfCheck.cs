@@ -8,19 +8,45 @@ using System.Windows.Media.Imaging;
 using ScreenMark.Recording;
 internal static class IsolatedSelfCheck
 {
-    internal static async Task<int> Run(RecordingController controller,string folder,bool staticRed=false)
+    internal static async Task<int> Run(RecordingController controller,string folder,string mode)
     {
+        bool staticRed = mode == "--isolated-self-check-static-red";
         Directory.CreateDirectory(folder);var surface=new Canvas{Background=Brushes.Red};
         var marker=new Border{Background=Brushes.White,Width=40,Height=40};surface.Children.Add(marker);
         var window=new Window{Title="ScreenMark isolated owned capture "+Guid.NewGuid().ToString("N"),Content=surface,Width=640,Height=480,WindowStartupLocation=WindowStartupLocation.CenterScreen};window.Show();
         var hwnd=new WindowInteropHelper(window).Handle;var started=DateTime.UtcNow;var result=new TaskCompletionSource<string>();
         try
         {
-            controller.StartWindowForSelfCheck(hwnd,folder,p=>result.TrySetResult(p),e=>result.TrySetException(new InvalidOperationException(e)));
+            bool collision = mode == "--isolated-collision-check";
+            var target = collision ? Path.Combine(folder, Guid.NewGuid().ToString("N")) : folder;
+            controller.StartWindowForSelfCheck(hwnd,target,p=>result.TrySetResult(p),e=>result.TrySetException(new InvalidOperationException(e)));
             var deadline=DateTime.UtcNow.AddSeconds(20);while(!controller.IsRecording&&!result.Task.IsCompleted&&DateTime.UtcNow<deadline)await Task.Delay(100);
             if(!controller.IsRecording){if(result.Task.IsCompleted)await result.Task;throw new TimeoutException("Native capture did not start");}
             for(int tick=0;tick<60&&!result.Task.IsCompleted;tick++){surface.Background=staticRed||tick<30?Brushes.Red:Brushes.Lime;Canvas.SetLeft(marker,20+tick*5);Canvas.SetTop(marker,100+tick*2);await Task.Delay(100);}
-            controller.Stop();var path=await result.Task.WaitAsync(TimeSpan.FromSeconds(30));window.Close();
+            string path;
+            if (collision)
+            {
+                var partial = Directory.GetFiles(target,"isolated-*.mp4.partial.mp4").Single();
+                var final = partial[..^".partial.mp4".Length];
+                using (var sentinel = new FileStream(final, FileMode.CreateNew)) sentinel.WriteByte(42);
+                controller.Stop();
+                try { await result.Task.WaitAsync(TimeSpan.FromSeconds(30)); throw new Exception("Overwrote existing destination"); }
+                catch (InvalidOperationException error) when (error.Message.Contains(partial)) { }
+                if (File.ReadAllBytes(final) is not [42]) throw new Exception("Existing file changed");
+                path = partial;
+            }
+            else
+            {
+                if (mode == "--isolated-exit-check")
+                {
+                    var pending = controller.StopForExitAsync();
+                    await Task.WhenAll(pending, controller.StopForExitAsync()).WaitAsync(TimeSpan.FromSeconds(30));
+                    if (controller.IsBusy || !result.Task.IsCompleted) throw new Exception("Exit preceded completion");
+                }
+                else controller.Stop();
+                path = await result.Task.WaitAsync(TimeSpan.FromSeconds(30));
+            }
+            window.Close();
             return await DecodeExisting(path,folder,new { Hwnd=hwnd.ToInt64(),OwnerPid=Environment.ProcessId,StartedUtc=started,EndedUtc=DateTime.UtcNow,NegativeControl=staticRed?"static-red":"none" });
         }
         catch(Exception e){File.WriteAllText(Path.Combine(folder,"isolated-error.json"),JsonSerializer.Serialize(new{Status="SKIP_OR_FAILURE",Error=e.Message,NoDesktopFallback=true}));return 2;}
