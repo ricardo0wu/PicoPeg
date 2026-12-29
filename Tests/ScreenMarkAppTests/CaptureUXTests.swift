@@ -32,6 +32,13 @@ struct CaptureUXTests {
             view.mouseDragged(with: try mouse(.leftMouseDragged, endX, endY))
             view.mouseUp(with: try mouse(.leftMouseUp, endX, endY))
         }
+        view.mouseMoved(with: try mouse(.mouseMoved, -12, 220))
+        view.mouseMoved(with: try mouse(.mouseMoved, 680, 520))
+        try drag(100, 150, 680, 520)
+        view.keyDown(with: try key("\r", code: 36))
+        #expect(captures.last?.0 == Rect2D(x: 100, y: 150, width: 540, height: 330))
+        view.resetSelection()
+        view.mouseMoved(with: try mouse(.mouseMoved, 230, 240))
         view.mouseDown(with: try mouse(.leftMouseDown, 230, 240))
         view.mouseUp(with: try mouse(.leftMouseUp, 230, 240))
         view.keyDown(with: try key("\r", code: 36))

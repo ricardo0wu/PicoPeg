@@ -125,9 +125,9 @@ ScreenMark 支持在 macOS 和 [Windows](windows/docs/README.md) 上标注屏幕
 
 ### 方式一：下载安装包（推荐）
 
-**Windows 10 22H2 / 11 x64** 可下载 [**安装程序**](https://github.com/ricardo0wu/ScreenMark/releases/download/v1.2.5/ScreenMark-v1.2.5-Windows-x64-Setup.exe) 或 [**免安装 ZIP**](https://github.com/ricardo0wu/ScreenMark/releases/download/v1.2.5/ScreenMark-v1.2.5-Windows-x64.zip)。先从系统托盘退出旧版。使用免安装版时，请完整解压后运行 `ScreenMark.exe`。[Windows 使用说明](windows/docs/README.md) · [SHA-256 校验值](https://github.com/ricardo0wu/ScreenMark/releases/download/v1.2.5/SHA256SUMS.txt)
+**Windows 10 22H2 / 11 x64** 可下载 [**安装程序**](https://github.com/ricardo0wu/ScreenMark/releases/download/v1.2.5/ScreenMark-v1.2.5-Windows-x64-Setup.exe) 或 [**免安装 ZIP**](https://github.com/ricardo0wu/ScreenMark/releases/download/v1.2.5/ScreenMark-v1.2.5-Windows-x64.zip)。先从系统托盘退出旧版。使用免安装版时，请完整解压后运行 `ScreenMark.exe`。[Windows 使用说明](windows/docs/README.md) · [SHA-256 校验值](https://github.com/ricardo0wu/ScreenMark/releases/download/v1.2.5/SHA256SUMS-build10.txt)
 
-Apple 芯片 Mac 可下载 [v1.2.5](https://github.com/ricardo0wu/ScreenMark/releases/tag/v1.2.5) 的 [**DMG 安装包**](https://github.com/ricardo0wu/ScreenMark/releases/download/v1.2.5/ScreenMark-v1.2.5-macOS-arm64.dmg) 或 [**ZIP 压缩包**](https://github.com/ricardo0wu/ScreenMark/releases/download/v1.2.5/ScreenMark-v1.2.5-macOS-arm64.zip)。Intel 设备可从源码编译。
+**Mac 构建 10** 修复了框选截图时鼠标越过屏幕边缘可能导致的闪退。Apple 芯片 Mac 可下载 [v1.2.5](https://github.com/ricardo0wu/ScreenMark/releases/tag/v1.2.5) 的 [**DMG 安装包**](https://github.com/ricardo0wu/ScreenMark/releases/download/v1.2.5/ScreenMark-v1.2.5-macOS-arm64-build10.dmg) 或 [**ZIP 压缩包**](https://github.com/ricardo0wu/ScreenMark/releases/download/v1.2.5/ScreenMark-v1.2.5-macOS-arm64-build10.zip)。Intel 设备可从源码编译。
 
 1. 打开 DMG 或解压 ZIP，将 `ScreenMark.app` 拖入 `/Applications`（应用程序）文件夹。
 2. 由于安装包采用本地 Ad-hoc 签名（无 Apple Developer ID 公证），首次打开若提示「无法验证开发者」或「已损坏」，请在终端执行一次以下命令解除隔离属性后即可正常打开：

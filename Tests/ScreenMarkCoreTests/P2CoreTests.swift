@@ -5,6 +5,41 @@ import Testing
 
 @Suite("P2 Product & Engineering Leap Suite")
 struct P2CoreTests {
+    @Test("Capture color sampling ignores the pointer outside a frozen view and resumes on re-entry")
+    func captureColorEdges() throws {
+        let context = try #require(CGContext(
+            data: nil, width: 8, height: 6, bitsPerComponent: 8, bytesPerRow: 32,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        context.setFillColor(red: 1, green: 0, blue: 0, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: 8, height: 6))
+        let image = try #require(context.makeImage())
+        let red = SampledColor(red: 255, green: 0, blue: 0)
+        for scale in [1.0, 2.0] {
+            let size = CGSize(width: 8 / scale, height: 6 / scale)
+            func sample(_ x: Double, _ y: Double) -> SampledColor? {
+                ColorSampler.sample(from: image, atViewPoint: Point2D(x: x, y: y), viewSize: size, backingScale: scale)
+            }
+            #expect(sample(0, 0) == red)
+            #expect(sample(size.width + 2, 1) == nil)
+            #expect(sample(1, size.height + 2) == nil)
+            #expect(sample(-2, 1) == nil)
+            #expect(sample(1, -2) == nil)
+            #expect(sample(-0.01, 0) == nil)
+            #expect(sample(0, -0.01) == nil)
+            #expect(sample(size.width, 0) == nil)
+            #expect(sample(0, size.height) == nil)
+            #expect(sample(.infinity, 0) == nil)
+            #expect(sample(0, .nan) == nil)
+            #expect(sample(.greatestFiniteMagnitude, 0) == nil)
+            #expect(sample(size.width - 0.25, size.height - 0.25) == red)
+        }
+        let origin = Point2D(x: 0, y: 0)
+        #expect(ColorSampler.sample(from: image, atViewPoint: origin, viewSize: .zero) == nil)
+        #expect(ColorSampler.sample(from: image, atViewPoint: origin, viewSize: CGSize(width: 4, height: 3), backingScale: .infinity) == nil)
+        #expect(ColorSampler.sample(from: image, atViewPoint: origin, viewSize: CGSize(width: 40, height: 30)) == nil)
+    }
+
     @Test("NumberedBubbleCounter auto-increments and renders circled digits ①②③")
     func numberedBubbleIncrement() {
         var counter = NumberedBubbleCounter()
