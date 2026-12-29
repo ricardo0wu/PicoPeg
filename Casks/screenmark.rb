@@ -6,7 +6,7 @@ cask "screenmark" do
   desc "Presentify-style screen annotation, region recording, and screenshot clothesline for macOS"
   homepage "https://github.com/ricardo0wu/ScreenMark"
 
-  url "https://github.com/ricardo0wu/ScreenMark/releases/download/v#{version.csv.first}/ScreenMark-v#{version.csv.first}-macOS-arm64-build#{version.csv.second}.dmg"
+  url "https://github.com/ricardo0wu/ScreenMark/releases/download/v#{version.csv.first}/ScreenMark-v#{version.csv.first}-macOS-arm64.dmg"
   app "ScreenMark.app"
 
   zap trash: [
