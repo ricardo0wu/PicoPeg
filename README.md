@@ -9,7 +9,7 @@
 
 A native macOS screen annotation, cursor spotlight, region screen recording, screenshot clothesline, and pinned screenshot app built with **Swift 6, AppKit, CoreGraphics, SwiftUI, and ScreenCaptureKit**. Lightweight and resident in the menu bar (`LSUIElement`), with full **English & Simplified Chinese** UI support, designed for live demos, screen recordings, code reviews, and everyday screenshot markup.
 
-**Latest release [v1.2.2](https://github.com/ricardo0wu/ScreenMark/releases/tag/v1.2.2)** — Drag to reorder clothesline cards, return pinned screenshots to the clothesline, and press `Esc` to dismiss the magnifier and other presentation effects one at a time.
+**Latest release [v1.2.3](https://github.com/ricardo0wu/ScreenMark/releases/tag/v1.2.3)** — The clothesline spans half the current display and sways gently every 5–6 seconds. The toolbar stays in place when you switch between drawing and the whiteboard.
 
 ![ScreenMark screen annotation with floating capsule toolbar, arrows, frosted multiline text, and Esc click-through](docs/images/en/hero-annotation.png)
 
@@ -18,9 +18,13 @@ A native macOS screen annotation, cursor spotlight, region screen recording, scr
 ## Feature Highlights
 
 ### Screenshot Clothesline
-Hang captures on a draggable **clothesline** shelf instead of losing them to the clipboard: from region capture tap **Hang** to pin Polaroid-style cards on a gently curved rope with wooden clips. Hover for a crisp full-size preview, drag files natively into WeChat, Lark, Finder, and other apps, **Copy All**, or **Collect** everything to the Trash in one gesture. Move the shelf anywhere, right-click to hide, or collapse to a slim transparent rope bar.
+Choose **Hang** after a region capture to clip a screenshot to the clothesline. The expanded rope spans half the width of its current display and resizes when you move it to another screen. When the cards overflow, scroll horizontally to browse them while both ends of the rope stay in place.
 
-![Screenshot Clothesline with curved rope, wooden clips, Polaroid cards, and hover preview](docs/images/en/clothesline.png)
+A gentle breeze sways the rope and cards every 5–6 seconds. Motion pauses while you hover over the shelf, drag cards, or collapse or hide the shelf. The rope stays still when macOS Reduce Motion is enabled.
+
+Hover for a full-size preview, drag files into WeChat, Lark, Finder, and other apps, **Copy All**, or **Collect** everything to the Trash in one gesture. Move the shelf anywhere, right-click to hide it, or collapse it to a compact bar.
+
+![Half-width clothesline with wooden clips, four screenshots and a recording](docs/images/en/clothesline.png)
 
 ### Region Screen Recording
 Start from the menu bar, **`⇧⌘6`**, or the region-capture toolbar. Draw a live semi-transparent selection with **window snapping**, toggle **system audio** and **microphone**, then record with a red border that is **100% mouse-transparent** inside the capture area. An external **Move Frame** handle repositions the capture region in real time (`SCStream.updateConfiguration`) without blocking clicks underneath. When you stop, the MP4 is **copied to the clipboard** (`⌘V` to paste) and **hung on the clothesline**; dismiss the completion toast by clicking outside.
@@ -117,7 +121,7 @@ Each press of `Esc` dismisses one layer, in order from the shortcuts guide to th
 
 ### Option 1: Download Prebuilt Release (Recommended)
 
-Download the [**DMG**](https://github.com/ricardo0wu/ScreenMark/releases/download/v1.2.2/ScreenMark-v1.2.2-macOS-arm64.dmg) or [**ZIP**](https://github.com/ricardo0wu/ScreenMark/releases/download/v1.2.2/ScreenMark-v1.2.2-macOS-arm64.zip) for [v1.2.2](https://github.com/ricardo0wu/ScreenMark/releases/tag/v1.2.2) on Apple silicon. Intel Mac users can build from source.
+Download the [**DMG**](https://github.com/ricardo0wu/ScreenMark/releases/download/v1.2.3/ScreenMark-v1.2.3-macOS-arm64.dmg) or [**ZIP**](https://github.com/ricardo0wu/ScreenMark/releases/download/v1.2.3/ScreenMark-v1.2.3-macOS-arm64.zip) for [v1.2.3](https://github.com/ricardo0wu/ScreenMark/releases/tag/v1.2.3) on Apple silicon. Intel Mac users can build from source.
 
 1. Open the DMG or unzip the ZIP, then drag `ScreenMark.app` into `/Applications`.
 2. Because the prebuilt bundle uses local ad-hoc signing (not notarized with an Apple Developer ID), if macOS warns that the developer cannot be verified or the app is damaged on first launch, remove the quarantine attribute once in Terminal:

@@ -9,7 +9,7 @@
 
 原生 macOS 屏幕标注、区域录屏、截图晾衣架、演示聚光灯与悬浮贴图工具，基于 **Swift 6、AppKit、CoreGraphics、SwiftUI 与 ScreenCaptureKit** 构建，轻量常驻菜单栏（`LSUIElement`），原生支持**简体中文 / English 双语界面**，专为屏幕演示、教学录制、代码评审与日常截图标注打造。
 
-**最新版本 [v1.2.2](https://github.com/ricardo0wu/ScreenMark/releases/tag/v1.2.2)** 支持拖动晾衣架卡片调整顺序、将悬浮贴图挂回晾衣架，以及按 `Esc` 逐层关闭放大镜等演示效果。
+**最新版本 [v1.2.3](https://github.com/ricardo0wu/ScreenMark/releases/tag/v1.2.3)** 晾衣绳始终占所在屏幕宽度的一半，每隔约 5～6 秒随微风轻摆。切换桌面标注与白板时，工具栏保持原位。
 
 ![ScreenMark 屏幕标注与悬浮胶囊工具条、箭头、毛玻璃多行文字及 Esc 交互穿透演示](docs/images/zh/hero-annotation.png)
 
@@ -18,9 +18,13 @@
 ## 功能亮点
 
 ### 截图晾衣架（Screenshot Clothesline）
-划屏截图点 **「挂起」**，拍立得卡片挂在微垂弧形绳索与木夹上，不再淹没在剪贴板历史里。悬停即可预览高清大图，原生拖拽到微信 / 飞书 / Finder 等应用，支持 **「全部复制」** 与一键 **「收衣服」** 移入系统废纸篓。窗口可自由拖动，右键隐藏，或收起到顶部紧凑透明细绳条。
+划屏截图后点 **「挂起」**，就能把截图夹到晾衣绳上。展开时，绳长始终是所在屏幕宽度的一半，拖到另一块屏幕会自动调整。卡片多时可横向滚动，绳子两端保持固定。
 
-![截图晾衣架：弧形绳索、木夹拍立得卡片与悬停大图预览](docs/images/zh/clothesline.png)
+每隔约 5～6 秒，绳子和卡片会随微风轻摆。鼠标移入晾衣架、拖动卡片、收起或隐藏窗口时，摆动会暂停。开启 macOS「减弱动态效果」后，晾衣绳保持静止。
+
+悬停即可预览高清大图，拖到微信、飞书或 Finder 可复制文件。支持 **「全部复制」** 与一键 **「收衣服」** 移入系统废纸篓。窗口可自由拖动、右键隐藏或收起为紧凑条。
+
+![半屏宽的晾衣绳上，木夹固定着四张截图和一段录屏](docs/images/zh/clothesline.png)
 
 ### 区域录屏（Region Screen Recording）
 菜单栏、**`⇧⌘6`** 或划屏工具栏即可进入。实时半透明框选 + **窗口吸附**，可开关 **系统声音** 与 **麦克风**；录制中红框内 **100% 鼠标穿透**，外置 **「拖动框」** 无重叠控件，实时平移采集区域（`SCStream.updateConfiguration`）。录完自动将 MP4 **复制到剪贴板**（`⌘V` 即发），并自动 **挂上晾衣架**；完成提示点击外部即可关闭。
@@ -117,7 +121,7 @@
 
 ### 方式一：下载安装包（推荐）
 
-Apple 芯片 Mac 可下载 [v1.2.2](https://github.com/ricardo0wu/ScreenMark/releases/tag/v1.2.2) 的 [**DMG 安装包**](https://github.com/ricardo0wu/ScreenMark/releases/download/v1.2.2/ScreenMark-v1.2.2-macOS-arm64.dmg) 或 [**ZIP 压缩包**](https://github.com/ricardo0wu/ScreenMark/releases/download/v1.2.2/ScreenMark-v1.2.2-macOS-arm64.zip)。Intel 设备可从源码编译。
+Apple 芯片 Mac 可下载 [v1.2.3](https://github.com/ricardo0wu/ScreenMark/releases/tag/v1.2.3) 的 [**DMG 安装包**](https://github.com/ricardo0wu/ScreenMark/releases/download/v1.2.3/ScreenMark-v1.2.3-macOS-arm64.dmg) 或 [**ZIP 压缩包**](https://github.com/ricardo0wu/ScreenMark/releases/download/v1.2.3/ScreenMark-v1.2.3-macOS-arm64.zip)。Intel 设备可从源码编译。
 
 1. 打开 DMG 或解压 ZIP，将 `ScreenMark.app` 拖入 `/Applications`（应用程序）文件夹。
 2. 由于安装包采用本地 Ad-hoc 签名（无 Apple Developer ID 公证），首次打开若提示「无法验证开发者」或「已损坏」，请在终端执行一次以下命令解除隔离属性后即可正常打开：

@@ -1314,17 +1314,53 @@ struct ScreenMarkAppTests {
         #expect(store.items.first?.pixelWidth == snapshot.width)
     }
 
-    @Test("Clothesline hang layout spaces three cards 20pt apart on a 348pt rope")
-    func clotheslineHangLayoutThreeCards() {
-        #expect(ClotheslineHangLayout.naturalRopeWidth(itemCount: 3) == 348)
-        let rope3: CGFloat = 348
-        #expect(ClotheslineHangLayout.cardCenterX(index: 1, itemCount: 3, ropeWidth: rope3)
-            - ClotheslineHangLayout.cardCenterX(index: 0, itemCount: 3, ropeWidth: rope3) == 104)
+    @Test("Clothesline keeps a half-display span and only the cards overflow")
+    func clotheslineHalfDisplaySpan() {
+        for screenWidth: CGFloat in [800, 1365, 1512, 1920, 3440] {
+            let empty = ClotheslineHangLayout(screenWidth: screenWidth, itemCount: 0)
+            for count in [0, 1, 3, 50] {
+                let layout = ClotheslineHangLayout(screenWidth: screenWidth, itemCount: count)
+                #expect(layout.ropeWidth == screenWidth / 2)
+                #expect(layout.expandedPanelWidth == empty.expandedPanelWidth)
+                #expect(layout.contentWidth == (count == 50 ? 5236 : layout.ropeWidth))
+                guard count > 0 else { continue }
+                let first = layout.cardCenterX(index: 0)
+                let last = layout.cardCenterX(index: count - 1)
+                #expect(first + last == layout.contentWidth)
+                #expect(last - first == CGFloat(count - 1) * 104)
+            }
+        }
     }
 
-    @Test("Clothesline hang layout enforces minimum rope width for a single card")
-    func clotheslineHangLayoutSingleCard() {
-        #expect(ClotheslineHangLayout.ropeWidth(itemCount: 1) == 336)
+    @Test("Clothesline breeze travels between fixed ends, then settles before the next gust")
+    func clotheslineBreezeMotion() {
+        #expect(ClotheslineBreeze.interval == 5...6)
+        #expect(ClotheslineBreeze.duration < ClotheslineBreeze.interval.lowerBound)
+        let still = ClotheslineRopeCurve(width: 960)
+        let early = ClotheslineBreeze(elapsed: 0.18, strength: 1)
+        #expect(early.sway(at: 0.1) > 0)
+        #expect(early.sway(at: 0.9) == 0)
+        let reverse = ClotheslineBreeze(elapsed: 0.18, strength: -1)
+        #expect(abs(early.sway(at: 0.1) + reverse.sway(at: 0.9)) < 0.001)
+
+        var maxRise: CGFloat = 0
+        var maxFall: CGFloat = 0
+        for tick in 0...300 {
+            let elapsed = Double(tick) / 100
+            let breeze = ClotheslineBreeze(elapsed: elapsed, strength: 1)
+            let curve = ClotheslineRopeCurve(width: 960, breeze: breeze)
+            #expect(curve.y(atX: 0) == still.baselineY)
+            #expect(curve.y(atX: 960) == still.baselineY)
+            let rise = still.y(atX: 480) - curve.y(atX: 480)
+            maxRise = max(maxRise, rise)
+            maxFall = max(maxFall, -rise)
+            if elapsed == 0 || elapsed >= ClotheslineBreeze.duration {
+                #expect(rise == 0)
+                #expect(breeze.sway(at: 0.5) == 0)
+            }
+        }
+        #expect((2...5).contains(maxRise))
+        #expect(maxFall > 0 && maxFall < maxRise)
     }
 
     @Test("Clothesline panel policy shows empty rope when user opens from menu bar")
@@ -1333,6 +1369,25 @@ struct ScreenMarkAppTests {
         #expect(ClotheslinePanelPolicy.shouldShow(itemCount: 0, showsEmptyLine: true))
         #expect(ClotheslinePanelPolicy.shouldShow(itemCount: 2, showsEmptyLine: false))
         #expect(ClotheslinePanelPolicy.shouldShow(itemCount: 1, showsEmptyLine: true))
+    }
+
+    @Test("Clothesline only sways when visible, expanded and idle with motion enabled")
+    func clotheslineBreezePolicy() {
+        let model = ClotheslineViewModel()
+        #expect(!model.allowsBreeze(reduceMotion: false, pointerOverShelf: false))
+        model.isOnScreen = true
+        #expect(model.allowsBreeze(reduceMotion: false, pointerOverShelf: false))
+        #expect(!model.allowsBreeze(reduceMotion: true, pointerOverShelf: false))
+        #expect(!model.allowsBreeze(reduceMotion: false, pointerOverShelf: true))
+        model.isCollapsed = true
+        #expect(!model.allowsBreeze(reduceMotion: false, pointerOverShelf: false))
+        model.isCollapsed = false
+        model.reorder = ClotheslineReorder(
+            id: UUID(), source: 0, layout: ClotheslineHangLayout(screenWidth: 1512, itemCount: 2), centerX: 325
+        )
+        #expect(!model.allowsBreeze(reduceMotion: false, pointerOverShelf: false))
+        model.reorder = nil
+        #expect(model.allowsBreeze(reduceMotion: false, pointerOverShelf: false))
     }
 
     @Test("ClotheslineManager showClothesline enables empty-line preview when store is empty")
@@ -1364,10 +1419,45 @@ struct ScreenMarkAppTests {
         #expect(panel.hidesOnDeactivate == false)
         #expect(panel.isFloatingPanel == true)
         #expect(panel.isVisible)
-        #expect(panel.frame.width > 0)
+        let layout = manager.viewModel.hangLayout
+        #expect(layout.ropeWidth == screen.frame.width / 2)
+        #expect(abs(panel.frame.width - layout.expandedPanelWidth) <= 1)
+        let ropeMidX = panel.frame.minX + ClotheslineHangLayout.sidePadding + layout.ropeWidth / 2
+        #expect(abs(ropeMidX - screen.frame.midX) <= 1)
         #expect(panel.frame.height > 0)
         #expect(ClotheslinePanelPolicy.isFrameInsideVisibleArea(panel.frame, visibleFrame: screen.visibleFrame))
         panel.orderOut(nil)
+    }
+
+    @Test("Clothesline follows the current screen and preserves the dragged anchor after collapse")
+    func clotheslineDisplayAndCollapse() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("ClotheslineScreen-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let manager = ClotheslineManager(store: ClotheslineStore(stagingDirectory: dir), pasteboard: MockPasteboard())
+        defer { manager.hideClothesline() }
+        let first = try #require(NSScreen.screens.first)
+        let destination = NSScreen.screens.dropFirst().first ?? first
+        manager.showClothesline(preferredScreen: first)
+        let panel = try #require(manager.panel)
+        let emptyWidth = panel.frame.width
+        let png = try makeSolidPNGData(width: 32, height: 24)
+        #expect(manager.hang(pngData: png, pixelWidth: 32, pixelHeight: 24, on: first))
+        #expect(panel.frame.width == emptyWidth)
+
+        let target = destination.visibleFrame
+        panel.setFrameOrigin(NSPoint(x: target.midX - panel.frame.width / 2, y: target.midY - panel.frame.height / 2))
+        try await Task.sleep(for: .milliseconds(100))
+        let moved = panel.frame
+        #expect(abs(moved.midX - target.midX) <= 1)
+        #expect(abs(moved.midY - target.midY) <= 1)
+        #expect(manager.viewModel.hangLayout.ropeWidth == destination.frame.width / 2)
+        #expect(abs(moved.width - manager.viewModel.hangLayout.expandedPanelWidth) <= 1)
+        manager.toggleCollapsed()
+        #expect(panel.frame.width <= 300)
+        manager.toggleCollapsed()
+        #expect(panel.frame == moved)
+        manager.handleScreenParametersChanged()
+        #expect(panel.frame == moved)
     }
 
     @Test("ClotheslineManager hide keeps items and show or hang restores visibility")
@@ -1387,6 +1477,7 @@ struct ScreenMarkAppTests {
         #expect(panel.isVisible)
         manager.hideClothesline()
         #expect(!panel.isVisible)
+        #expect(!manager.viewModel.isOnScreen)
         #expect(manager.itemCount == 1)
         manager.showClothesline(preferredScreen: screen)
         try await Task.sleep(for: .milliseconds(80))
@@ -1477,13 +1568,16 @@ struct ScreenMarkAppTests {
     @Test("Clothesline drag preview makes room in either direction and clamps to the rope")
     func clotheslineReorderPositions() {
         let id = UUID()
-        let right = ClotheslineReorder(id: id, source: 0, count: 4, centerX: 1_000)
+        let four = ClotheslineHangLayout(screenWidth: 1920, itemCount: 4)
+        let right = ClotheslineReorder(id: id, source: 0, layout: four, centerX: 1_000)
         #expect((0..<4).map(right.previewIndex) == [3, 0, 1, 2])
-        let left = ClotheslineReorder(id: id, source: 2, count: 4, centerX: -30)
+        let left = ClotheslineReorder(id: id, source: 2, layout: four, centerX: -30)
         #expect((0..<4).map(left.previewIndex) == [1, 2, 0, 3])
-        let two = ClotheslineReorder(id: id, source: 1, count: 2, centerX: 165)
+        let pair = ClotheslineHangLayout(screenWidth: 1920, itemCount: 2)
+        let two = ClotheslineReorder(id: id, source: 1, layout: pair, centerX: 479)
         #expect(two.destination == 0)
-        let stay = ClotheslineReorder(id: id, source: 1, count: 3, centerX: 160)
+        let three = ClotheslineHangLayout(screenWidth: 1920, itemCount: 3)
+        let stay = ClotheslineReorder(id: id, source: 1, layout: three, centerX: 480)
         #expect((0..<3).map(stay.previewIndex) == [0, 1, 2])
     }
 
@@ -1495,10 +1589,13 @@ struct ScreenMarkAppTests {
         let store = ClotheslineStore(stagingDirectory: dir)
         let manager = ClotheslineManager(store: store, pasteboard: pasteboard, createPanel: true)
         let png = try makeSolidPNGData(width: 32, height: 24)
-        for i in 0..<7 {
+        let screen = try #require(NSScreen.screens.first)
+        let cardCount = Int(screen.frame.width / 2 / ClotheslineHangLayout.cardStep) + 5
+        for i in 0..<cardCount {
             try store.addItem(pngData: png, pixelWidth: 32, pixelHeight: 24, now: Date(timeIntervalSince1970: Double(i)))
         }
         manager.restoreOnLaunch()
+        manager.showClothesline(preferredScreen: screen)
         defer { manager.hideClothesline() }
         let panel = try #require(manager.panel)
         try await Task.sleep(for: .milliseconds(80))
@@ -1513,6 +1610,7 @@ struct ScreenMarkAppTests {
         }
         let card = try #require(findFirstCard(root))
         let clip = try #require(card.enclosingScrollView?.contentView)
+        #expect(abs(clip.bounds.width - screen.frame.width / 2) <= 1)
         let start = card.convert(NSPoint(x: card.bounds.midX, y: card.bounds.midY), to: nil)
         let third = NSPoint(x: start.x + 208, y: start.y)
         let original = store.items
@@ -1539,17 +1637,22 @@ struct ScreenMarkAppTests {
         card.mouseDown(with: try event(.leftMouseDown, at: start))
         let edge = clip.convert(NSPoint(x: clip.bounds.maxX - 3, y: clip.bounds.midY), to: nil)
         card.mouseDragged(with: try event(.leftMouseDragged, at: edge))
-        try await Task.sleep(for: .milliseconds(240))
+        let initialTarget = try #require(manager.viewModel.reorder?.destination)
+        // Let the main run loop deliver edge-scroll ticks even during a busy parallel test run.
+        for _ in 0..<60 {
+            if let current = manager.viewModel.reorder?.destination, current > initialTarget { break }
+            try await Task.sleep(for: .milliseconds(35))
+        }
         #expect(clip.bounds.minX > 0)
         let target = try #require(manager.viewModel.reorder?.destination)
-        #expect(target >= 4)
+        #expect(target > initialTarget)
         card.mouseUp(with: try event(.leftMouseUp, at: edge))
         var expected = original
         let first = expected.removeFirst()
         expected.insert(first, at: target)
         #expect(store.items == expected)
         #expect(manager.viewModel.items == expected)
-        #expect(manager.copyAllItems() == 7)
+        #expect(manager.copyAllItems() == cardCount)
         #expect(pasteboard.lastWrittenFileURLs == expected.map(\.fileURL))
         panel.sendEvent(escape)
         #expect(manager.isHiddenByUser)
