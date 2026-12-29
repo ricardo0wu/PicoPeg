@@ -1,6 +1,6 @@
 cask "picopeg" do
-  version "1.2.7,13"
-  sha256 "27955f8a74300a4ca72a6312e0551b0a018b029c43fe286e272aca67bbbdd789"
+  version "1.2.8,14"
+  sha256 "5f02f8190dfbfc5ff896f1c47467896b5219996f904a44004e88ce1551883c60"
 
   name "PicoPeg"
   desc "Screen annotation, region recording and screenshot clothesline"

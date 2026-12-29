@@ -29,7 +29,7 @@ sealed class CaptureActions : EditorWindow
     readonly Border styles;
     readonly Rectangle? bounds;
     readonly Rectangle monitor, desktop;
-    readonly BitmapSource snapshot;
+    readonly (int PixelWidth, int PixelHeight, double DpiX) snapshot;
     bool closing;
     internal Button ActionButton(string key) => Actions[key];
 
@@ -40,7 +40,7 @@ sealed class CaptureActions : EditorWindow
             testMode: bounds == null || studio?.IsTestSession == true, inline: true)
     {
         this.bounds = bounds;
-        snapshot = image;
+        snapshot = (image.PixelWidth, image.PixelHeight, image.DpiX);
         Title = "PicoPeg";
         ResizeMode = ResizeMode.NoResize;
         WindowStyle = WindowStyle.None;
@@ -190,8 +190,12 @@ sealed class CaptureActions : EditorWindow
     {
         if (closing || Recognizing) return;
         void Notify(string text, string title) => MessageBox.Show(this, text, title);
-        await RecognizeAsync(() => ocr ? ReadOcrAsync(Flatten()) : Task.FromResult(ReadBarcode(Flatten())),
-            ocr, Clipboard.SetText, Notify);
+        await RecognizeAsync(() =>
+        {
+            var image = Flatten();
+            if (!image.IsFrozen) image = (BitmapSource)image.GetAsFrozen();
+            return ocr ? Task.Run(() => ReadOcrAsync(image)) : Task.Run(() => ReadBarcode(image));
+        }, ocr, Clipboard.SetText, Notify);
     }
 
     internal async Task RecognizeAsync(Func<Task<string?>> read, bool ocr, Action<string> copy, Action<string, string> notify)

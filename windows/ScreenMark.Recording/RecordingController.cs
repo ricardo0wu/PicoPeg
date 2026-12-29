@@ -22,7 +22,17 @@ public sealed class RecordingController : IDisposable
     DispatcherTimer? timeout;
     RecordingTerminalGate terminal=new();
     public bool IsRecording { get; private set; }
-    public bool IsBusy { get; private set; }
+    public event Action? BusyChanged;
+    public bool IsBusy
+    {
+        get;
+        private set
+        {
+            if (field == value) return;
+            field = value;
+            BusyChanged?.Invoke();
+        }
+    }
     public bool CanStop => IsBusy && recorder != null && !stopping;
     public RecordingController(bool chinese) { this.chinese=chinese; var saved=Preferences.Load(); system=saved.System;microphone=saved.Microphone;cursor=saved.Cursor;fps=new[]{15,30,60}.Contains(saved.Fps)?saved.Fps:30; if (Thread.CurrentThread.GetApartmentState()!=ApartmentState.STA) throw new InvalidOperationException("STA required"); }
     string T(string en,string zh)=>chinese?zh:en;
@@ -64,7 +74,6 @@ public sealed class RecordingController : IDisposable
     void Begin(Rectangle region)
     {
         try {
-            BackendDependencies.Validate();
             var desktop=RecordingFrame.Desktop;
             recorder=new NativeBackend(dispatcher);
             var active=recorder;

@@ -1,7 +1,7 @@
 # PicoPeg 小木夹
 
 [![Platform](https://img.shields.io/badge/platform-macOS%2014%2B-007AFF.svg)](https://www.apple.com/macos/)
-[![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D4.svg)](windows/docs/README.md)
+[![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64%20%2B%20ARM64-0078D4.svg)](windows/docs/README.md)
 [![Swift](https://img.shields.io/badge/Swift-6.0-F05138.svg)](https://swift.org)
 [![Language](https://img.shields.io/badge/UI-English%20%7C%20%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-38B6FF.svg)](README.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
@@ -12,7 +12,7 @@
 
 macOS 和 [Windows](windows/docs/README.md) 版均支持屏幕标注、悬浮贴图和区域录屏，提供简体中文和英文界面。下文主要介绍常驻菜单栏的 macOS 版，基于 **Swift 6、AppKit、CoreGraphics、SwiftUI 与 ScreenCaptureKit** 构建。
 
-**[PicoPeg v1.2.7](https://github.com/ricardo0wu/PicoPeg/releases/tag/v1.2.7)**　[Mac 安装包](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.7/PicoPeg-v1.2.7-macOS-arm64.dmg) · [Windows 安装程序](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.7/PicoPeg-v1.2.7-Windows-x64-Setup.exe) · [更多下载和校验值](#安装与运行)
+**[PicoPeg v1.2.8](https://github.com/ricardo0wu/PicoPeg/releases/tag/v1.2.8)**　[Mac 安装包](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.8/PicoPeg-v1.2.8-macOS-arm64.dmg) · [Windows x64](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.8/PicoPeg-v1.2.8-Windows-x64-Setup.exe) · [Windows ARM64](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.8/PicoPeg-v1.2.8-Windows-arm64-Setup.exe) · [更多下载和校验值](#安装与运行)
 
 ![半屏宽的晾衣绳上，木夹固定着四张截图和一段录屏](docs/images/zh/clothesline.png)
 
@@ -133,16 +133,17 @@ macOS 和 [Windows](windows/docs/README.md) 版均支持屏幕标注、悬浮贴
 
 ## 安装与运行
 
-### 方式一：下载 PicoPeg v1.2.7
+### 方式一：下载 PicoPeg v1.2.8
 
 | 平台 | 安装包 | 压缩包 |
 | --- | --- | --- |
-| macOS 14 或更新版本 · Apple 芯片 | [下载 DMG](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.7/PicoPeg-v1.2.7-macOS-arm64.dmg) | [下载 ZIP](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.7/PicoPeg-v1.2.7-macOS-arm64.zip) |
-| Windows 10 22H2 / 11 · x64 | [下载 Setup.exe](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.7/PicoPeg-v1.2.7-Windows-x64-Setup.exe) | [免安装 ZIP](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.7/PicoPeg-v1.2.7-Windows-x64.zip) |
+| macOS 14 或更新版本 · Apple 芯片 | [下载 DMG](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.8/PicoPeg-v1.2.8-macOS-arm64.dmg) | [下载 ZIP](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.8/PicoPeg-v1.2.8-macOS-arm64.zip) |
+| Windows 10 22H2 / 11 · x64 | [下载 Setup.exe](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.8/PicoPeg-v1.2.8-Windows-x64-Setup.exe) | [免安装 ZIP](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.8/PicoPeg-v1.2.8-Windows-x64.zip) |
+| Windows 11 · ARM64 | [下载 Setup.exe](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.8/PicoPeg-v1.2.8-Windows-arm64-Setup.exe) | [免安装 ZIP](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.8/PicoPeg-v1.2.8-Windows-arm64.zip) |
 
-[SHA-256 校验值](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.7/SHA256SUMS.txt) · [版本说明](https://github.com/ricardo0wu/PicoPeg/releases/tag/v1.2.7) · [Windows 使用说明](windows/docs/README.md)
+[SHA-256 校验值](https://github.com/ricardo0wu/PicoPeg/releases/download/v1.2.8/SHA256SUMS.txt) · [版本说明](https://github.com/ricardo0wu/PicoPeg/releases/tag/v1.2.8) · [Windows 使用说明](windows/docs/README.md) · [Code signing policy](windows/docs/CODE_SIGNING.md)
 
-**Windows v1.2.7**　框选后即可在原位标注。点绿色对勾或按 Enter 复制，点金色衣架悬挂，Esc 取消。贴图双击可重新标注。[查看 Windows 界面](windows/docs/README.md#interface)
+**Windows v1.2.8**　苹果芯片 Mac 上的 Windows 11 虚拟机请选 ARM64，Intel 或 AMD 电脑请选 x64。新版减少了标注大图时的重复渲染，贴图关闭后仍可恢复，晾衣架排序时会复用已有缩略图。[查看 Windows 界面](windows/docs/README.md#interface)
 
 **从 ScreenMark 升级**　先退出旧版，再打开 PicoPeg。设置、已选的保存目录和晾衣架文件会保留。新截图和录屏使用 PicoPeg 文件名。如果原来启用了登录时启动，请先在旧版关闭，再在新版启用。
 

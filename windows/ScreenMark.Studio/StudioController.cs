@@ -10,6 +10,8 @@ public sealed class StudioController : IDisposable
     readonly System.Windows.Threading.Dispatcher dispatcher;
     readonly List<Window> windows = [];
     readonly Dictionary<string, Window> effects = [];
+    internal event Action? EffectsChanged;
+    internal bool HasEffects => effects.Count != 0;
     Preferences preferences;
     bool disposed;
     readonly CaptureGate capture;
@@ -138,8 +140,10 @@ public sealed class StudioController : IDisposable
         w.Closed += (_, _) =>
         {
             if (effects.TryGetValue(effect, out var current) && ReferenceEquals(current, w)) effects.Remove(effect);
+            if (!disposed) EffectsChanged?.Invoke();
         };
         Track(w);
+        EffectsChanged?.Invoke();
     }
     public IDisposable SuspendForCapture()
     {

@@ -85,6 +85,24 @@ internal static class Program
         Assert(gaussian[(4 * 8 + 4) * 4] < 255, "Gaussian blurs impulse");
         PrivacyPixels.Apply(gaussian, 8, 8, -100, -100, 2, 2, true);
         Assert(gaussian[0] == original[0], "privacy clipping");
+        var large = new byte[1920 * 1080 * 4];
+        long allocated = GC.GetAllocatedBytesForCurrentThread();
+        PrivacyPixels.Apply(large, 1920, 1080, 900, 480, 28, 30, false);
+        PrivacyPixels.Apply(large, 1920, 1080, 900, 480, 28, 30, true);
+        Assert(GC.GetAllocatedBytesForCurrentThread() - allocated < 128 * 1024,
+            "small privacy edits allocate in proportion to the edited region");
+        foreach (bool blur in new[] { false, true })
+        {
+            var inside = (byte[])original.Clone();
+            var wider = new byte[12 * 10 * 4];
+            for (int y = 0; y < 8; y++)
+                Array.Copy(original, y * 32, wider, ((y + 1) * 12 + 3) * 4, 32);
+            PrivacyPixels.Apply(inside, 8, 8, 0, 0, 8, 8, blur, 3);
+            PrivacyPixels.Apply(wider, 12, 10, 3, 1, 8, 8, blur, 3);
+            Assert(Enumerable.Range(0, 8).All(row => inside.AsSpan(row * 32, 32)
+                .SequenceEqual(wider.AsSpan(((row + 1) * 12 + 3) * 4, 32))),
+                $"privacy pixels independent of surrounding image for blur={blur}");
+        }
         Assert(EffectOrder.Top(new[] { "highlight", "guide", "magnifier" }) == "guide", "guide closes first");
         Assert(EffectOrder.Top(new[] { "highlight", "spotlight", "magnifier" }) == "magnifier", "magnifier priority");
         Assert(EffectOrder.Top(new[] { "highlight", "laser" }) == "highlight", "highlight before laser");

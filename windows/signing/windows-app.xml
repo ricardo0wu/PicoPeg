@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <zip-file>
+    <pe-file path="PicoPeg.exe" product-name="PicoPeg" product-version="${version}">
+      <authenticode-sign />
+    </pe-file>
+    <pe-file path="PicoPeg.dll" product-name="PicoPeg" product-version="${version}">
+      <authenticode-sign />
+    </pe-file>
+    <pe-file path="ScreenMark.Core.dll" product-name="PicoPeg" product-version="${version}">
+      <authenticode-sign />
+    </pe-file>
+    <pe-file path="ScreenMark.Studio.dll" product-name="PicoPeg" product-version="${version}">
+      <authenticode-sign />
+    </pe-file>
+    <pe-file path="ScreenMark.Recording.dll" product-name="PicoPeg" product-version="${version}">
+      <authenticode-sign />
+    </pe-file>
+    <pe-file path="RecordingWorker/ScreenMark.Recording.Worker.exe" product-name="PicoPeg" product-version="${version}">
+      <authenticode-sign />
+    </pe-file>
+    <pe-file path="Uninstall.exe" product-name="PicoPeg" product-version="${version}">
+      <authenticode-sign />
+    </pe-file>
+  </zip-file>
+</artifact-configuration>

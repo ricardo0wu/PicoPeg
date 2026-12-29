@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
@@ -28,6 +29,7 @@ sealed class Shelf : Window
     readonly DispatcherTimer breeze = new(DispatcherPriority.Background);
     readonly System.Diagnostics.Stopwatch clock = new();
     readonly List<Grid> cards = new();
+    readonly Dictionary<string, Grid> cardsByPath = new(StringComparer.OrdinalIgnoreCase);
     readonly Random random = new();
     readonly Border side;
     readonly string layoutPath;
@@ -84,6 +86,7 @@ sealed class Shelf : Window
         Closed += (_, _) =>
         {
             breeze.Stop(); ReleaseVideos();
+            strip.Children.Clear(); cards.Clear(); cardsByPath.Clear();
             try { AtomicJson.Write(layoutPath, new Layout(Left, Top, collapsed)); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         };
@@ -150,9 +153,13 @@ sealed class Shelf : Window
             double x = strip.Width / 2 + (i - (cards.Count-1)/2d) * ClotheslineRope.Step;
             double visibleX = x - scroll.HorizontalOffset;
             var card = cards[i];
-            Canvas.SetLeft(card, x - ClotheslineRope.CardWidth/2);
-            Canvas.SetTop(card, rope.Y(visibleX) - 9);
-            ((RotateTransform)card.RenderTransform).Angle = (i%2 == 0 ? -2.2 : 2.1) + 6*rope.Swing(visibleX/rope.Width);
+            // Motion should not trigger another measure/arrange pass on every frame.
+            var transforms = ((TransformGroup)card.RenderTransform).Children;
+            var offset = (TranslateTransform)transforms[1];
+            offset.X = x - ClotheslineRope.CardWidth / 2;
+            if (visibleX < -ClotheslineRope.CardWidth || visibleX > rope.Width + ClotheslineRope.CardWidth) continue;
+            offset.Y = rope.Y(visibleX) - 9;
+            ((RotateTransform)transforms[0]).Angle = (i%2 == 0 ? -2.2 : 2.1) + 6*rope.Swing(visibleX/rope.Width);
         }
     }
     void Remove(string path)
@@ -162,7 +169,14 @@ sealed class Shelf : Window
         store.Remove(path);
         try {if (store.IsManaged(path) && File.Exists(path))
             Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(path, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);}
-        catch{store.Items.Insert(Math.Clamp(position,0,store.Items.Count),path);store.Save();throw;}
+        catch
+        {
+            store.Items.Insert(Math.Clamp(position,0,store.Items.Count),path);
+            store.Save();
+            if (cardsByPath.Remove(path, out var old)) strip.Children.Remove(old);
+            Refresh();
+            throw;
+        }
 
     }
     void ReleaseVideos()
@@ -222,11 +236,24 @@ sealed class Shelf : Window
 
     public void Refresh()
     {
-        ReleaseVideos(); strip.Children.Clear(); cards.Clear();
-        foreach (var path in store.Items.ToArray())
+        if (cards.Count == 0) strip.Children.Clear(); // empty-state label
+        var remaining = new HashSet<string>(store.Items, StringComparer.OrdinalIgnoreCase);
+        foreach (string path in cardsByPath.Keys.Where(key => !remaining.Contains(key)).ToArray())
         {
-            var card = MakeCard(path);
-            cards.Add(card); strip.Children.Add(card);
+            strip.Children.Remove(cardsByPath[path]);
+            cardsByPath.Remove(path);
+            if (videos.Remove(path, out var video)) { video.Stop(); video.Close(); video.Source = null; }
+        }
+        cards.Clear();
+        foreach (var path in store.Items)
+        {
+            if (!cardsByPath.TryGetValue(path, out var card))
+            {
+                card = MakeCard(path);
+                cardsByPath.Add(path, card);
+                strip.Children.Add(card);
+            }
+            cards.Add(card);
         }
         if (cards.Count == 0)
         {
@@ -249,7 +276,7 @@ sealed class Shelf : Window
     Grid MakeCard(string path)
     {
         var card = new Grid { Width = ClotheslineRope.CardWidth, Height = 91, AllowDrop = true, Cursor = Cursors.Hand,
-            RenderTransform = new RotateTransform(0, 42, 9) };
+            RenderTransform = new TransformGroup { Children = { new RotateTransform(0, 42, 9), new TranslateTransform() } } };
         var picture = new Grid { ClipToBounds = true };
         var paper = new Border { Padding = new Thickness(4, 3, 4, 11), Background = PicoTheme.Paint("#FAF7F2"),
             CornerRadius = new CornerRadius(3), Child = picture, Margin = new Thickness(0, 18, 0, 0),
@@ -261,20 +288,37 @@ sealed class Shelf : Window
         {
             var preview = new Image { Stretch = Stretch.UniformToFill };
             RenderOptions.SetBitmapScalingMode(preview, BitmapScalingMode.HighQuality);
-            try { preview.Source = ImageFiles.Load(path, 192); }
-            catch (Exception) { picture.Children.Add(PicoTheme.Symbol("fullScreen", Brushes.SlateGray)); }
-            var hover = new ToolTip { Content = Ui.T("预览原图", "Preview original"), Padding = new Thickness(4) };
-            hover.Opened += (_, _) =>
+            preview.Loaded += async (_, _) =>
             {
+                if (preview.Source != null) return;
+                try { preview.Source = await ImageFiles.PreviewAsync(path, 192, 192, () => preview.IsLoaded); }
+                catch (Exception) { if (preview.IsLoaded) picture.Children.Add(PicoTheme.Symbol("fullScreen", Brushes.SlateGray)); }
+            };
+            string placeholder = Ui.T("预览原图", "Preview original");
+            var hover = new ToolTip { Content = placeholder, Padding = new Thickness(4) };
+            int request = 0;
+            hover.Opened += async (_, _) =>
+            {
+                int ticket = ++request;
+                bool Wanted() => ticket == request && hover.IsOpen && preview.IsLoaded;
                 try
                 {
-                    var full = new Image { Source = ImageFiles.Load(path), MaxWidth = 800, MaxHeight = 600, Stretch = Stretch.Uniform };
+                    var dpi = VisualTreeHelper.GetDpi(preview);
+                    var image = await ImageFiles.PreviewAsync(path, (int)Math.Ceiling(800 * dpi.DpiScaleX),
+                        (int)Math.Ceiling(600 * dpi.DpiScaleY), Wanted);
+                    if (image == null || !Wanted()) return;
+                    var full = new Image { Source = image, MaxWidth = 800, MaxHeight = 600, Stretch = Stretch.Uniform };
                     RenderOptions.SetBitmapScalingMode(full, BitmapScalingMode.HighQuality);
                     hover.Content = full;
                 }
-                catch (Exception) { hover.Content = Ui.T("原图不可用", "Original unavailable"); }
+                catch (Exception) { if (Wanted()) hover.Content = Ui.T("原图不可用", "Original unavailable"); }
             };
-            hover.Closed += (_, _) => hover.Content = Ui.T("预览原图", "Preview original");
+            hover.Closed += (_, _) =>
+            {
+                request++;
+                if (hover.Content is Image { Source: BitmapSource bitmap }) ImageLifetime.Released(bitmap.PixelWidth, bitmap.PixelHeight);
+                hover.Content = placeholder;
+            };
             preview.ToolTip = hover;
             picture.Children.Add(preview);
         }

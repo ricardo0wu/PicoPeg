@@ -17,7 +17,8 @@ internal sealed class PresentationWindow : Window
     readonly string effect;
     readonly StudioTestInput? input;
     HwndSource? nativeSource;
-    bool suspended;
+    bool suspended, initialFrame = true;
+    long lensSampleTime;
     string? lastShortcut;
     DateTime shortcutTime;
     bool previousClick;
@@ -59,10 +60,12 @@ internal sealed class PresentationWindow : Window
             timer.Tick -= Tick;
             if (nativeSource is { IsDisposed: false }) nativeSource.RemoveHook(Message);
             nativeSource = null;
+            ImageLifetime.Released((int)ActualWidth, (int)ActualHeight);
             surface.Bitmap = null;
             surface.Shortcut = null;
             lastShortcut = null;
             trail.Clear();
+            surface.Trail = [];
         };
         PreviewKeyDown += (_, e) =>
         {
@@ -83,11 +86,13 @@ internal sealed class PresentationWindow : Window
             Height = input.Height;
             return;
         }
+        initialFrame = true;
         DesktopPosition.Set(source.Handle, DesktopBounds.Read());
     }
     void Tick(object? sender, EventArgs args)
     {
         if (suspended || !IsVisible || nativeSource is not { IsDisposed: false } source) return;
+        string? oldShortcut = surface.Shortcut;
         if (effect == "keystrokes")
         {
             string? label = input?.Shortcut;
@@ -120,6 +125,8 @@ internal sealed class PresentationWindow : Window
             var transform = PresentationSource.FromVisual(this)?.CompositionTarget?.TransformFromDevice ?? Matrix.Identity;
             local = transform.Transform(new Point(point.X, point.Y));
         }
+        bool moved = initialFrame || local != surface.Pointer;
+        initialFrame = false;
         surface.Pointer = local;
         bool down = input == null && (Native.GetAsyncKeyState(1) & 0x8000) != 0;
         if (down && !previousClick)
@@ -129,25 +136,42 @@ internal sealed class PresentationWindow : Window
         }
         previousClick = down;
         surface.Click = click;
+        bool fading = surface.ClickAge < .55;
         surface.ClickAge = (DateTime.UtcNow - clickTime).TotalSeconds;
+        // Always draw the final fade frame to clear the click ring.
+        bool redraw = fading || surface.ClickAge < .55 || oldShortcut != surface.Shortcut ||
+            (moved && effect != "keystrokes");
         if (effect == "laser")
         {
-            trail.Add(local);
-            if (trail.Count > 22) trail.RemoveAt(0);
-            surface.Trail = trail.ToArray();
+            if (moved)
+            {
+                trail.Add(local);
+                if (trail.Count > 22) trail.RemoveAt(0);
+            }
+            else if (trail.Count > 1) { trail.RemoveAt(0); redraw = true; }
+            if (redraw) surface.Trail = trail.ToArray();
         }
         if (effect == "magnifier")
         {
-            int size = (int)Math.Clamp(surface.Settings.LensSize / surface.Settings.Magnification, 16, 520);
-            surface.Bitmap = input != null ? input.Frame : Capture(physical.X - size / 2, physical.Y - size / 2, size, size);
-            if (input != null) input.FramesDrawn++;
+            // Track the cursor at full speed, but sample changing content under
+            // a stationary lens at 8 Hz. Click animations remain independent.
+            long now = input?.ClockMs ?? Environment.TickCount64;
+            if (moved || now - lensSampleTime >= 125)
+            {
+                lensSampleTime = now;
+                int size = (int)Math.Clamp(surface.Settings.LensSize / surface.Settings.Magnification, 16, 520);
+                surface.Bitmap = input != null ? input.Frame : Capture(physical.X - size / 2, physical.Y - size / 2, size, size);
+                if (input != null) input.FramesDrawn++;
+                redraw = true;
+            }
         }
-        surface.InvalidateVisual();
+        if (redraw) surface.InvalidateVisual();
     }
-    internal void UpdatePreferences(Preferences value) { surface.Settings = value; surface.InvalidateVisual(); }
+    internal void UpdatePreferences(Preferences value) { initialFrame = true; surface.Settings = value; surface.InvalidateVisual(); }
     internal void SetSuspended(bool value)
     {
         suspended = value;
+        initialFrame = true;
         if (value)
         {
             timer.Stop();
@@ -155,6 +179,7 @@ internal sealed class PresentationWindow : Window
             surface.Shortcut = null;
             lastShortcut = null;
             trail.Clear();
+            surface.Trail = [];
         }
         else if (IsLoaded) timer.Start();
     }

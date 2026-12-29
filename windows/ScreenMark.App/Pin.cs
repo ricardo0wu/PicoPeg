@@ -103,7 +103,7 @@ sealed class Pin : Window
         foreach (double value in new[] { 1d, .75, .5, .25 })
             Add(Ui.T("透明度", "Opacity") + " " + value.ToString("0%"), () => alpha.Value = value);
         ContextMenu = menu;
-        Closed += (_, _) => { closed = true; editor?.Close(); };
+        Closed += (_, _) => { closed = true; editor?.Close(); photo.Background = null; };
     }
 
     internal void ShowControls(bool visible)

@@ -1,0 +1,13 @@
+<Project>
+  <!-- First-party PE files must use the same product and version as Setup. -->
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'ScreenMark.App' Or
+                            '$(MSBuildProjectName)' == 'ScreenMark.Core' Or
+                            '$(MSBuildProjectName)' == 'ScreenMark.Studio' Or
+                            '$(MSBuildProjectName)' == 'ScreenMark.Recording' Or
+                            '$(MSBuildProjectName)' == 'ScreenMark.Recording.Worker'">
+    <Product>PicoPeg</Product>
+    <Version>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../VERSION').Trim())</Version>
+    <InformationalVersion>$(Version)</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+</Project>

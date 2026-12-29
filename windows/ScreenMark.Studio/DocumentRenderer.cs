@@ -27,38 +27,99 @@ internal static class DocumentRenderer
         var stops = color.Split('|');
         return stops.Length == 2 ? new LinearGradientBrush((Color)ColorConverter.ConvertFromString(stops[0]), (Color)ColorConverter.ConvertFromString(stops[1]), 45) : new SolidColorBrush((Color)ColorConverter.ConvertFromString(color));
     }
+    // Keep the preview as drawing commands. Only output and beautification need a
+    // flattened bitmap. The transparent rectangle preserves the native canvas extent.
+    internal static ImageSource Preview(BitmapSource source, Document document, bool annotationsOnly)
+    {
+        if (document.Marks.Length == 0) return annotationsOnly ? Empty : source;
+        var drawing = new DrawingGroup();
+        using (var dc = drawing.Open()) Paint(dc, source, document, annotationsOnly);
+        return new DrawingImage(drawing);
+    }
+
+    static readonly BitmapSource Empty = TransparentPixel();
+    static BitmapSource TransparentPixel()
+    {
+        var pixel = BitmapSource.Create(1, 1, 96, 96, PixelFormats.Pbgra32, null, new byte[4], 4);
+        pixel.Freeze();
+        return pixel;
+    }
+
     internal static BitmapSource Render(BitmapSource source, Document document, bool annotationsOnly = false)
     {
-        int width = source.PixelWidth, height = source.PixelHeight;
-        var converted = new FormatConvertedBitmap(source, PixelFormats.Bgra32, null, 0);
-        byte[] pixels = new byte[width * height * 4];
-        converted.CopyPixels(pixels, width * 4, 0);
-        // Process all privacy operations before painting vector marks; final result contains only flattened pixels.
-        foreach (var m in document.Marks.Where(m => m.Tool is "M" or "B"))
-        {
-            var a = m.Points[0];
-            var b = m.Points[^1];
-            PrivacyPixels.Apply(pixels, width, height, (int)Math.Min(a.X, b.X), (int)Math.Min(a.Y, b.Y), (int)Math.Abs(b.X - a.X), (int)Math.Abs(b.Y - a.Y), m.Tool == "B", (int)Math.Max(4, m.Width * 3));
-        }
-        var flat = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32, null, pixels, width * 4);
         var visual = new DrawingVisual();
-        using (var dc = visual.RenderOpen())
-        {
-            if (!annotationsOnly) dc.DrawImage(flat, new Rect(0, 0, width, height));
-            else foreach (var mask in document.Marks.Where(m => m.Tool is "M" or "B"))
-            {
-                var a = mask.Points[0];
-                var b = mask.Points[^1];
-                dc.PushClip(new RectangleGeometry(new Rect(new Point(a.X, a.Y), new Point(b.X, b.Y))));
-                dc.DrawImage(flat, new Rect(0, 0, width, height));
-                dc.Pop();
-            }
-            foreach (var m in document.Marks.Where(m => m.Tool is not ("M" or "B"))) Draw(dc, m);
-        }
-        var result = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+        using (var dc = visual.RenderOpen()) Paint(dc, source, document, annotationsOnly);
+        var result = new RenderTargetBitmap(source.PixelWidth, source.PixelHeight, 96, 96, PixelFormats.Pbgra32);
         result.Render(visual);
         result.Freeze();
         return result;
+    }
+
+    static void Paint(DrawingContext dc, BitmapSource source, Document document, bool annotationsOnly)
+    {
+        var canvas = new Rect(0, 0, source.PixelWidth, source.PixelHeight);
+        var bounds = new RectangleGeometry(canvas);
+        dc.PushClip(bounds);
+        dc.DrawRectangle(Brushes.Transparent, null, canvas);
+        if (document.Marks.Any(m => m.Tool is "M" or "B"))
+            PaintRedacted(dc, source, document, annotationsOnly, bounds);
+        else if (!annotationsOnly)
+            dc.DrawImage(source, canvas);
+        foreach (var m in document.Marks)
+            if (m.Tool is not ("M" or "B")) Draw(dc, m);
+        dc.Pop();
+    }
+
+    static void PaintRedacted(DrawingContext dc, BitmapSource source, Document document,
+        bool annotationsOnly, RectangleGeometry canvas)
+    {
+        // Perform overlapping redactions in document order. The crop includes all
+        // affected pixels, but a desktop export must never expose the gaps.
+        var masks = new List<(Mark Mark, Int32Rect Area)>();
+        var crop = Rect.Empty;
+        var clip = new GeometryGroup { FillRule = FillRule.Nonzero };
+        foreach (var m in document.Marks)
+        {
+            if (m.Tool is not ("M" or "B") || m.Points.Length == 0) continue;
+            var a = m.Points[0];
+            var b = m.Points[^1];
+            int left = Math.Clamp((int)Math.Min(a.X, b.X), 0, source.PixelWidth);
+            int top = Math.Clamp((int)Math.Min(a.Y, b.Y), 0, source.PixelHeight);
+            int right = Math.Clamp((int)Math.Ceiling(Math.Max(a.X, b.X)), 0, source.PixelWidth);
+            int bottom = Math.Clamp((int)Math.Ceiling(Math.Max(a.Y, b.Y)), 0, source.PixelHeight);
+            if (left >= right || top >= bottom) continue;
+            var rect = new Rect(left, top, right - left, bottom - top);
+            crop.Union(rect);
+            clip.Children.Add(new RectangleGeometry(rect));
+            masks.Add((m, new Int32Rect(left, top, right - left, bottom - top)));
+        }
+        if (crop.IsEmpty)
+        {
+            if (!annotationsOnly) dc.DrawImage(source, canvas.Rect);
+            return;
+        }
+        int x = (int)crop.X, y = (int)crop.Y, width = (int)crop.Width, height = (int)crop.Height;
+        int stride = checked(width * 4);
+        var pixels = new byte[checked(stride * height)];
+        BitmapSource bgra = source.Format == PixelFormats.Bgra32
+            ? source : new FormatConvertedBitmap(source, PixelFormats.Bgra32, null, 0);
+        bgra.CopyPixels(new Int32Rect(x, y, width, height), pixels, stride, 0);
+        foreach (var (mark, area) in masks)
+            PrivacyPixels.Apply(pixels, width, height, area.X - x, area.Y - y, area.Width, area.Height,
+                mark.Tool == "B", (int)Math.Max(4, mark.Width * 3));
+        var patch = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32, null, pixels, stride);
+        patch.Freeze();
+        if (annotationsOnly)
+            dc.PushClip(clip);
+        else
+        {
+            // Exclude the original even for partially transparent screenshots.
+            dc.PushClip(new CombinedGeometry(GeometryCombineMode.Exclude, canvas, new RectangleGeometry(crop)));
+            dc.DrawImage(source, canvas.Rect);
+            dc.Pop();
+        }
+        dc.DrawImage(patch, crop);
+        if (annotationsOnly) dc.Pop();
     }
     internal static void Draw(DrawingContext dc, Mark m)
     {
@@ -101,7 +162,18 @@ internal static class DocumentRenderer
                 break;
             default:
                 if (m.Points.Length == 1) dc.DrawEllipse(brush, null, a, m.Width / 2, m.Width / 2);
-                for (int i = 1; i < m.Points.Length; i++) dc.DrawLine(pen, P(m.Points[i - 1]), P(m.Points[i]));
+                else
+                {
+                    var path = new StreamGeometry();
+                    using (var geometry = path.Open())
+                    {
+                        geometry.BeginFigure(a, isFilled: false, isClosed: false);
+                        for (int i = 1; i < m.Points.Length; i++) geometry.LineTo(P(m.Points[i]), true, false);
+                    }
+                    path.Freeze();
+                    pen.LineJoin = PenLineJoin.Round;
+                    dc.DrawGeometry(null, pen, path);
+                }
                 break;
         }
         dc.Pop();

@@ -19,12 +19,37 @@ sealed class Selection : Window {
  [DllImport("user32.dll")] static extern bool IsWindowVisible(nint h);
  delegate bool WindowVisitor(nint h,nint parameter);
  PixelRect? At(POINT point){PixelRect? found=null;var own=new WindowInteropHelper(this).Handle;EnumWindows((h,_)=>{if(h==own||!IsWindowVisible(h)||!GetWindowRect(h,out var r))return true;if(point.X<r.Left||point.X>=r.Right||point.Y<r.Top||point.Y>=r.Bottom)return true;if(DwmGetWindowAttribute(h,9,out var frame,Marshal.SizeOf<RECT>())==0)r=frame;found=new(r.Left,r.Top,r.Right-r.Left,r.Bottom-r.Top);return false;},0);return found;}
+ bool pendingHover;
+ void UpdateSelection(PixelRect? value)
+ {
+     if (selected == value) return;
+     selected = value;
+     InvalidateVisual();
+ }
+ void CheckHover(object? sender, EventArgs args)
+ {
+     CompositionTarget.Rendering -= CheckHover;
+     pendingHover = false;
+     if (!IsVisible || IsMouseCaptured || !GetCursorPos(out var point)) return;
+     UpdateSelection(hovered = At(point));
+ }
  POINT start; PixelRect? selected,hovered; readonly Action<PixelRect> done; readonly bool isolated;
- public Selection(Action<PixelRect> done,bool isolated=false,Action? cancelled=null){bool committed=false;Closed+=(_,_)=>{if(!committed)cancelled?.Invoke();};this.done=done;this.isolated=isolated;WindowStyle=WindowStyle.None;AllowsTransparency=true;ResizeMode=ResizeMode.NoResize;Background=PicoTheme.Paint("#01000000");Topmost=true;ShowInTaskbar=false;Cursor=Cursors.Cross;
+ public Selection(Action<PixelRect> done,bool isolated=false,Action? cancelled=null){bool committed=false;Closed+=(_,_)=>{CompositionTarget.Rendering -= CheckHover;if(!committed)cancelled?.Invoke();};this.done=done;this.isolated=isolated;WindowStyle=WindowStyle.None;AllowsTransparency=true;ResizeMode=ResizeMode.NoResize;Background=PicoTheme.Paint("#01000000");Topmost=true;ShowInTaskbar=false;Cursor=Cursors.Cross;
  if(isolated){Width=480;Height=320;Left=20;Top=20;Topmost=false;ShowActivated=false;selected=new(60,70,300,180);}
  SourceInitialized+=(_,_)=>{if(isolated)return;var r=System.Windows.Forms.SystemInformation.VirtualScreen;SetWindowPos(new WindowInteropHelper(this).Handle,0,r.X,r.Y,r.Width,r.Height,0);};
- MouseLeftButtonDown+=(_,_)=>{GetCursorPos(out start);hovered=At(start);selected=null;CaptureMouse();};
- MouseMove+=(_,_)=>{if(IsMouseCaptured){GetCursorPos(out var p);selected=PixelRect.Between(start.X,start.Y,p.X,p.Y);InvalidateVisual();}else if(!isolated){GetCursorPos(out var p);hovered=At(p);selected=hovered;InvalidateVisual();}};
+ MouseLeftButtonDown+=(_,_)=>{GetCursorPos(out start);hovered=At(start);UpdateSelection(null);CaptureMouse();};
+ MouseMove += (_, _) =>
+ {
+     if (IsMouseCaptured)
+     {
+         if (GetCursorPos(out var p)) UpdateSelection(PixelRect.Between(start.X, start.Y, p.X, p.Y));
+     }
+     else if (!isolated && !pendingHover)
+     {
+         pendingHover = true;
+         CompositionTarget.Rendering += CheckHover;
+     }
+ };
  MouseLeftButtonUp+=(_,_)=>{
      if (!IsMouseCaptured) return;
      // Releasing capture can synchronously refresh the hover rectangle. Freeze the actual drag first.

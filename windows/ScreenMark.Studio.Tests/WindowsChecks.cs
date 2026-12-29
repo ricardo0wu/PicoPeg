@@ -132,6 +132,75 @@ internal static class WindowsChecks
             catch (Exception ex) { Console.WriteLine($"FAIL case={name} type={ex.GetType().Name} detail={ex.Message}"); failures.Add(new Exception(name, ex)); }
             finally { foreach (var window in app.Windows.Cast<Window>().Where(w => !before.Contains(w)).ToArray()) window.Close(); }
         }
+        CheckCase("transparent desktop starts without a 32-bit render target", () =>
+        {
+            var canvas = CanvasBitmap.Create(3839, 2160, "Transparent", "none");
+            if (canvas.PixelWidth != 3839 || canvas.PixelHeight != 2160 || canvas.Format.BitsPerPixel > 1 || !canvas.IsFrozen)
+                throw new Exception("Blank overlay still allocates a full-color desktop");
+            var sample = new byte[4];
+            new FormatConvertedBitmap(canvas, PixelFormats.Pbgra32, null, 0)
+                .CopyPixels(new Int32Rect(3838, 2159, 1, 1), sample, 4, 0);
+            if (sample[3] != 0) throw new Exception("Blank canvas has opaque pixels");
+        });
+        CheckCase("long pen strokes use bounded drawing commands", () =>
+        {
+            var points = Enumerable.Range(0, 2048).Select(i => new PixelPoint(i, 10 + i % 30)).ToArray();
+            foreach (var kind in new[] { "F", "H" })
+            {
+                var group = new DrawingGroup();
+                using (var dc = group.Open()) DocumentRenderer.Draw(dc, new Mark(kind, points, "#FFEE7700", 6));
+                static int Commands(Drawing drawing) => drawing is DrawingGroup nested ? nested.Children.Sum(Commands) : 1;
+                if (Commands(group) != 1 || group.Bounds.Width < 2047)
+                    throw new Exception("Freehand commands grow with every sample or lost stroke endpoints");
+            }
+        });
+        CheckCase("vector editing does not copy a full frame per preview", () =>
+        {
+            var frame = CanvasBitmap.Create(1920, 1080, "#FFFFFFFF", "none");
+            var edit = new EditorWindow(frame, (_, _) => true, false, () => new Preferences(), testMode: true);
+            edit.Show();
+            edit.UpdateLayout();
+            var line = new Mark("L", [new(10, 30), new(180, 30)], "#FFFF0000", 6);
+            edit.AddTestMark(line);
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 1; i <= 6; ++i)
+            {
+                edit.AddTestMark(line.Transform(0, 30 * i));
+                edit.UpdateLayout();
+            }
+            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            if (allocated >= 4 * 1024 * 1024)
+                throw new Exception($"Six vector previews allocated {allocated} managed bytes");
+            if (!edit.TestUndo() || edit.TestDocument.Marks.Length != 6) throw new Exception("lost history");
+            var pixels = new byte[4];
+            var rendered = DocumentRenderer.Render(frame, edit.TestDocument);
+            rendered.CopyPixels(new Int32Rect(50, 30, 1, 1), pixels, 4, 0);
+            if (pixels[2] < 250 || pixels[1] > 10) throw new Exception("missing exported vector");
+            rendered.CopyPixels(new Int32Rect(50, 210, 1, 1), pixels, 4, 0);
+            if (pixels[1] < 250) throw new Exception("undo left a mark in export");
+        });
+        CheckCase("small redactions, overlapping masks and transparent desktop export", () =>
+        {
+            const int w = 1280, h = 720;
+            var frame = CanvasBitmap.Create(w, h, "#FF36789A", "none");
+            var masks = new Document([
+                new Mark("M", [new(8, 22), new(30, 48)], "#FFFF0000", 4),
+                new Mark("B", [new(24, 37), new(60, 60)], "#FFFF0000", 3)
+            ]);
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            var output = DocumentRenderer.Render(frame, masks, annotationsOnly: true);
+            if (GC.GetAllocatedBytesForCurrentThread() - before > 1024 * 1024)
+                throw new Exception("a local mask copied the entire desktop");
+            byte AlphaAt(int x, int y)
+            {
+                var p = new byte[4];
+                output.CopyPixels(new Int32Rect(x, y, 1, 1), p, 4, 0);
+                return p[3];
+            }
+            if (AlphaAt(10, 24) < 250 || AlphaAt(27, 39) < 250 || AlphaAt(55, 58) < 250 ||
+                AlphaAt(7, 22) != 0 || AlphaAt(51, 23) != 0 || AlphaAt(61, 61) != 0)
+                throw new Exception("desktop mask exposed unrelated content or lost overlap");
+        });
         CheckCase("gradient and independent text rendering", () =>
         {
             var transparent = CanvasBitmap.Create(100, 60, "Transparent", "none"); var doc = new Document([new Mark("L", [new(5, 30), new(95, 30)], StrokeStyles.Gradients[0], 10)]);
@@ -430,6 +499,15 @@ internal static class WindowsChecks
                 controlled.CopyPixels(controlledPixels, controlled.PixelWidth * 4, 0);
                 if (!controlledPixels.Any(value => value != 0)) throw new Exception("controlled magnifier raster is empty");
                 if (injected.FramesDrawn < 1) throw new Exception("controlled magnifier draw");
+                int samples = injected.FramesDrawn;
+                lens.TestTick();
+                if (injected.FramesDrawn != samples) throw new Exception("Repeated stationary magnifier sampled immediately");
+                injected.ClockMs += 125;
+                lens.TestTick();
+                if (injected.FramesDrawn != ++samples) throw new Exception("Stationary magnifier no longer live");
+                injected.Pointer = new Point(140, 90);
+                lens.TestTick();
+                if (injected.FramesDrawn != samples + 1) throw new Exception("Moving magnifier was throttled");
                 using (var suspend = isolated.SuspendForCapture())
                 {
                     using (var nested = isolated.SuspendForCapture())
@@ -439,6 +517,8 @@ internal static class WindowsChecks
                     if (lens.IsVisible) throw new Exception("nested restore early");
                 }
                 if (!lens.IsVisible) throw new Exception("capture resume");
+                lens.TestTick();
+                if (injected.FramesDrawn != samples + 2) throw new Exception("Magnifier did not refresh on resume");
                 isolated.Toggle("magnifier");
                 isolated.Toggle("keystrokes");
                 var keys = app.Windows.OfType<PresentationWindow>().Single();

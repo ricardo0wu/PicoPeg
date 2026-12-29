@@ -5,6 +5,10 @@ internal static class BackendDependencies
 {
     internal static void Validate()
     {
+        // The mixed-mode recording library runs in a separate x64 worker.
+        // Loading its VC++ DLLs in a native ARM64 process would reject valid
+        // dependencies. In that case the worker reports loader errors itself.
+        if (RuntimeInformation.ProcessArchitecture != Architecture.X64) return;
         foreach(var name in new[]{"concrt140.dll","vcruntime140.dll","vcruntime140_1.dll","msvcp140.dll","mfplat.dll"})
         {
             var local=Path.Combine(AppContext.BaseDirectory,"RecordingWorker",name);

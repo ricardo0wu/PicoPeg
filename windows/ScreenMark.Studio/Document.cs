@@ -37,36 +37,52 @@ public static class PrivacyPixels
         int x0 = Math.Clamp(x, 0, width), y0 = Math.Clamp(y, 0, height), x1 = Math.Clamp(x + w, 0, width), y1 = Math.Clamp(y + h, 0, height);
         if (x1 <= x0 || y1 <= y0) return;
         strength = Math.Clamp(strength, 2, 64);
-        var source = (byte[])pixels.Clone();
         if (!blur)
         {
+            // Blocks don't overlap. Read one complete block before overwriting it.
+            Span<int> sums = stackalloc int[4];
             for (int by = y0; by < y1; by += strength) for (int bx = x0; bx < x1; bx += strength)
             {
                 int right = Math.Min(x1, bx + strength), bottom = Math.Min(y1, by + strength);
-                long[] sums = new long[4];
-                for (int yy = by; yy < bottom; yy++) for (int xx = bx; xx < right; xx++) for (int c = 0; c < 4; c++) sums[c] += source[(yy * width + xx) * 4 + c];
+                sums.Clear();
+                for (int yy = by; yy < bottom; yy++) for (int xx = bx; xx < right; xx++) for (int c = 0; c < 4; c++) sums[c] += pixels[(yy * width + xx) * 4 + c];
                 int count = (right - bx) * (bottom - by);
-                for (int yy = by; yy < bottom; yy++) for (int xx = bx; xx < right; xx++) for (int c = 0; c < 4; c++) pixels[(yy * width + xx) * 4 + c] = (byte)(sums[c] / count);
+                for (int c = 0; c < 4; c++) sums[c] /= count;
+                for (int yy = by; yy < bottom; yy++) for (int xx = bx; xx < right; xx++) for (int c = 0; c < 4; c++) pixels[(yy * width + xx) * 4 + c] = (byte)sums[c];
             }
             return;
         }
         // Separable Gaussian kernel, bounded to the selected region.
         double sigma = strength / 3.0;
         double[] weights = Enumerable.Range(-strength, strength * 2 + 1).Select(i => Math.Exp(-i * i / (2 * sigma * sigma))).ToArray();
-        var horizontal = new byte[pixels.Length];
-        for (int pass = 0; pass < 2; pass++) for (int py = y0; py < y1; py++) for (int px = x0; px < x1; px++) for (int c = 0; c < 4; c++)
+        // Each pass reads one unmodified scanline, including for the vertical pass.
+        var line = new byte[Math.Max(x1 - x0, y1 - y0) * 4];
+        for (int yPos = y0; yPos < y1; yPos++) BlurLine((yPos * width + x0) * 4, x1 - x0, 4);
+        for (int xPos = x0; xPos < x1; xPos++) BlurLine((y0 * width + xPos) * 4, y1 - y0, width * 4);
+
+        void BlurLine(int start, int length, int step)
         {
-            double sum = 0, total = 0;
-            for (int d = -strength; d <= strength; d++)
+            for (int i = 0; i < length; i++)
+                pixels.AsSpan(start + i * step, 4).CopyTo(line.AsSpan(i * 4));
+            for (int i = 0; i < length; i++)
             {
-                int xx = pass == 0 ? px + d : px, yy = pass == 0 ? py : py + d;
-                if (xx < x0 || xx >= x1 || yy < y0 || yy >= y1) continue;
-                double weight = weights[d + strength];
-                total += weight;
-                sum += (pass == 0 ? source : horizontal)[(yy * width + xx) * 4 + c] * weight;
+                double b = 0, g = 0, r = 0, a = 0, total = 0;
+                int end = Math.Min(length - 1, i + strength);
+                for (int j = Math.Max(0, i - strength); j <= end; j++)
+                {
+                    double weight = weights[j - i + strength];
+                    total += weight;
+                    b += line[j * 4] * weight;
+                    g += line[j * 4 + 1] * weight;
+                    r += line[j * 4 + 2] * weight;
+                    a += line[j * 4 + 3] * weight;
+                }
+                int offset = start + i * step;
+                pixels[offset] = (byte)(b / total);
+                pixels[offset + 1] = (byte)(g / total);
+                pixels[offset + 2] = (byte)(r / total);
+                pixels[offset + 3] = (byte)(a / total);
             }
-            if (pass == 0) horizontal[(py * width + px) * 4 + c] = (byte)(sum / total);
-            else pixels[(py * width + px) * 4 + c] = (byte)(sum / total);
         }
     }
 }

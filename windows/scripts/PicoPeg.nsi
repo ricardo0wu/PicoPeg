@@ -5,12 +5,12 @@ ManifestDPIAware true
 SetCompressor /SOLID lzma
 SetCompressorDictSize 32
 Name "PicoPeg ${VERSION}"
-OutFile "PicoPeg-v${VERSION}-Windows-x64-Setup.exe"
+OutFile "PicoPeg-v${VERSION}-Windows-${ARCH}-Setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\PicoPeg"
-BrandingText "PicoPeg  •  Windows x64"
+BrandingText "PicoPeg  •  Windows ${ARCH}"
 VIProductVersion "${VERSION}.0"
 VIAddVersionKey "ProductName" "PicoPeg"
-VIAddVersionKey "FileDescription" "PicoPeg Setup (Windows x64)"
+VIAddVersionKey "FileDescription" "PicoPeg Setup (Windows ${ARCH})"
 VIAddVersionKey "FileVersion" "${VERSION}"
 VIAddVersionKey "ProductVersion" "${VERSION}"
 VIAddVersionKey "LegalCopyright" "PicoPeg contributors"
@@ -18,6 +18,7 @@ VIAddVersionKey "LegalCopyright" "PicoPeg contributors"
 !include "LogicLib.nsh"
 !include "x64.nsh"
 !include "FileFunc.nsh"
+; Preserve one Add/Remove Programs entry when upgrading from x64 to ARM64.
 !define UninstKey "Software\Microsoft\Windows\CurrentVersion\Uninstall\PicoPeg-x64"
 !define MUI_ICON "PicoPeg.ico"
 !define MUI_UNICON "PicoPeg.ico"
@@ -28,9 +29,18 @@ VIAddVersionKey "LegalCopyright" "PicoPeg contributors"
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_RUN "$INSTDIR\PicoPeg.exe"
 !insertmacro MUI_PAGE_FINISH
+!ifdef EXPORT_UNINSTALLER
+  !ifdef WINDOWS_COMPILER
+    !uninstfinalize 'cmd /C copy /Y "%1" "unsigned-uninstaller.exe"' = 0
+  !else
+    !uninstfinalize 'cp "%1" "unsigned-uninstaller.exe"' = 0
+  !endif
+!endif
+!ifndef EMBED_UNINSTALLER
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_UNPAGE_FINISH
+!endif
 !insertmacro MUI_LANGUAGE "English"
 !insertmacro MUI_LANGUAGE "SimpChinese"
 LangString Welcome ${LANG_ENGLISH} "This wizard installs PicoPeg for your Windows account and creates a Start menu shortcut.$\r$\n$\r$\nQuit any running copy from the system tray first. Use a new folder or your previous PicoPeg installation folder.$\r$\n$\r$\nScreen recording requires the Microsoft Visual C++ x64 runtime, available separately."
@@ -41,13 +51,23 @@ LangString Failed ${LANG_ENGLISH} "Setup could not complete. Quit PicoPeg and ch
 LangString Failed ${LANG_SIMPCHINESE} "未能完成安装。请退出 PicoPeg，并检查安装目录是否可写。"
 LangString Need64 ${LANG_ENGLISH} "PicoPeg requires a 64-bit version of Windows."
 LangString Need64 ${LANG_SIMPCHINESE} "PicoPeg 需要 64 位 Windows。"
+LangString NeedArm ${LANG_ENGLISH} "This build requires Windows on ARM64. For Intel or AMD, download the x64 build."
+LangString NeedArm ${LANG_SIMPCHINESE} "此安装包需要 ARM64 版 Windows。Intel 或 AMD 电脑请下载 x64 版。"
 Var SkipIntegration
 Function .onInit
+!if "${ARCH}" == "arm64"
+  ${IfNot} ${IsNativeARM64}
+    MessageBox MB_ICONSTOP "$(NeedArm)" /SD IDOK
+    SetErrorLevel 1
+    Abort
+  ${EndIf}
+!else
   ${IfNot} ${RunningX64}
     MessageBox MB_ICONSTOP "$(Need64)" /SD IDOK
     SetErrorLevel 1
     Abort
   ${EndIf}
+!endif
   ${GetParameters} $0
   ClearErrors
   ${GetOptions} $0 "/NOINTEGRATION" $1
@@ -69,19 +89,25 @@ Section
   IfErrors failed
   FileOpen $0 "$INSTDIR\.picopeg-install-v1" w
   IfErrors failed
-  FileWrite $0 "PicoPeg ${VERSION} Windows x64"
+  FileWrite $0 "PicoPeg ${VERSION} Windows ${ARCH}"
   FileClose $0
   SetOverwrite on
+!ifndef EXPORT_UNINSTALLER
   File /r "payload/*"
   IfErrors failed
+!endif
+!ifdef EMBED_UNINSTALLER
+  File /oname=Uninstall.exe "verified-uninstaller.exe"
+!else
   WriteUninstaller "$INSTDIR\Uninstall.exe"
+!endif
   IfErrors failed
   StrCmp $SkipIntegration 1 done
   SetOutPath "$INSTDIR"
   CreateShortcut "$SMPROGRAMS\PicoPeg.lnk" "$INSTDIR\PicoPeg.exe" "" "$INSTDIR\PicoPeg.exe" 0
   IfErrors failed
   SetRegView 64
-  WriteRegStr HKCU "${UninstKey}" "DisplayName" "PicoPeg (x64)"
+  WriteRegStr HKCU "${UninstKey}" "DisplayName" "PicoPeg (${ARCH})"
   WriteRegStr HKCU "${UninstKey}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "${UninstKey}" "DisplayIcon" "$INSTDIR\PicoPeg.exe"
   WriteRegStr HKCU "${UninstKey}" "InstallLocation" "$INSTDIR"
@@ -98,6 +124,7 @@ Section
     Abort
   done:
 SectionEnd
+!ifndef EMBED_UNINSTALLER
 Section "Uninstall"
   SetShellVarContext current
   IfFileExists "$INSTDIR\.picopeg-install-v1" +3
@@ -124,3 +151,4 @@ Section "Uninstall"
     Delete "$INSTDIR\Uninstall.exe"
     RMDir "$INSTDIR"
 SectionEnd
+!endif

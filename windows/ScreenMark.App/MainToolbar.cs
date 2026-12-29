@@ -15,7 +15,6 @@ sealed partial class MainToolbar : Window
 {
     [DllImport("user32.dll")] static extern bool SetWindowDisplayAffinity(nint hwnd, uint affinity);
     [DllImport("user32.dll")] static extern bool SetWindowPos(nint hwnd, nint after, int x, int y, int width, int height, uint flags);
-    readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(200) };
     readonly Settings settings;
     readonly Func<bool> busy;
     readonly Func<string, bool> active;
@@ -95,8 +94,14 @@ sealed partial class MainToolbar : Window
             RefreshDrawingOrder();
         };
         SizeChanged += DrawingChanged;
-        UpdateState(); timer.Tick += (_, _) => UpdateState(); timer.Start();
-        Closed += (_, _) => { closed = true; timer.Stop(); UntrackDrawing(); };
+        UpdateState();
+        if (studio != null) studio.EffectsChanged += UpdateState;
+        Closed += (_, _) =>
+        {
+            closed = true;
+            if (studio != null) studio.EffectsChanged -= UpdateState;
+            UntrackDrawing();
+        };
     }
     internal static string? PresentationCommand(Key key, Key systemKey, ModifierKeys modifiers)
     {
@@ -158,7 +163,7 @@ sealed partial class MainToolbar : Window
         FitWidth(area, VisualTreeHelper.GetDpi(this).DpiScaleX); UpdateLayout();
         var position = PointToScreen(new Point()); Position(area, position.X, position.Y);
     }
-    void UpdateState()
+    internal void UpdateState()
     {
         if (closed) return;
         RefreshButtons();

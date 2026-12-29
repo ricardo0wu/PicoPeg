@@ -18,12 +18,29 @@ sealed class EffectEscape : IDisposable
     public EffectEscape(Func<bool> active,Func<bool> dismiss)
     {
         this.active=active;this.dismiss=dismiss;callback=Key;
-        timer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(150)};timer.Tick+=(_,_)=>Sync();timer.Start();
+        timer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(150)};timer.Tick+=(_,_)=>Sync();
+        Sync();
+    }
+    internal void OnEffectsChanged()
+    {
+        // Dismissing the last effect can run inside the keyboard callback.
+        // Let its key-up complete before removing the hook.
+        if (active()) Sync();
+        else timer.Start();
     }
     void Sync()
     {
-        if(active()){if(hook==0)hook=SetWindowsHookEx(13,callback,GetModuleHandle(null),0);}
-        else if(hook!=0){UnhookWindowsHookEx(hook);hook=0;consumed=false;}
+        timer.Stop();
+        if (active())
+        {
+            if (hook == 0) hook = SetWindowsHookEx(13, callback, GetModuleHandle(null), 0);
+            if (hook == 0) timer.Start();
+        }
+        else if (hook != 0)
+        {
+            if (consumed && GetAsyncKeyState(27) < 0) { timer.Start(); return; }
+            UnhookWindowsHookEx(hook); hook = 0; consumed = false;
+        }
     }
     nint Key(int code,nint message,nint data)
     {

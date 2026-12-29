@@ -14,6 +14,52 @@ namespace ScreenMark.App;
 
 static partial class SelfTest
 {
+    static async System.Threading.Tasks.Task CheckPinRecovery(StringBuilder report)
+    {
+        var cache = new PinRecovery();
+        if (cache.HasImage || await cache.RestoreAsync() != null) throw new InvalidOperationException("Unexpected pin recovery data");
+        var image = new RenderTargetBitmap(800, 480, 96, 96, PixelFormats.Pbgra32);
+        var visual = new DrawingVisual();
+        using (var dc = visual.RenderOpen()) dc.DrawRectangle(Brushes.Red, null, new Rect(0, 0, 120, 120));
+        image.Render(visual); image.Freeze();
+        var pending = cache.RememberAsync(image);
+        if (!cache.HasImage || await cache.RestoreAsync() == null) throw new InvalidOperationException("Missing immediate pin recovery");
+        await pending;
+        var restored = await cache.RestoreAsync();
+        if (restored == null || ReferenceEquals(image, restored) || !restored.IsFrozen ||
+            restored.PixelWidth != 800 || restored.PixelHeight != 480)
+            throw new InvalidOperationException("Recovery retained the full render surface or changed its size");
+        var pixels = new byte[800 * 480 * 4];
+        new FormatConvertedBitmap(restored, PixelFormats.Pbgra32, null, 0).CopyPixels(pixels, 800*4, 0);
+        if (pixels[2] != 255 || pixels[3] != 255 || pixels[^1] != 0) throw new InvalidOperationException("Recovery lost color or alpha");
+        var next = new RenderTargetBitmap(30, 20, 96, 96, PixelFormats.Pbgra32); next.Freeze();
+        var stale = cache.RememberAsync(image);
+        await cache.RememberAsync(next);
+        await stale;
+        if ((await cache.RestoreAsync())?.PixelWidth != 30) throw new InvalidOperationException("Stale pin replaced latest close");
+        report.AppendLine("PASS in-memory pin recovery releases large surfaces and preserves color, alpha and latest close");
+    }
+
+    static void CheckPixelTransfer(StringBuilder report)
+    {
+        BitmapSource converted;
+        using (var test = new System.Drawing.Bitmap(5, 3, System.Drawing.Imaging.PixelFormat.Format32bppRgb))
+        {
+            test.SetPixel(0, 0, System.Drawing.Color.Red);
+            test.SetPixel(4, 2, System.Drawing.Color.Blue);
+            converted = CapturePixels.FromBitmap(test);
+            test.SetPixel(0, 0, System.Drawing.Color.Black);
+        }
+        if (!converted.IsFrozen || converted is BitmapImage || converted.Format != PixelFormats.Bgr32)
+            throw new InvalidOperationException("Capture went through a compressed image instead of a detached pixel buffer");
+        var pixels = new byte[5 * 3 * 4];
+        converted.CopyPixels(pixels, 20, 0);
+        if (converted.PixelWidth != 5 || converted.PixelHeight != 3 || pixels[2] != 255 || pixels[56] != 255 ||
+            pixels[0] != 0 || pixels[58] != 0)
+            throw new InvalidOperationException("Detached frame has incorrect stride, color order or lifetime");
+        report.AppendLine("PASS direct opaque capture buffers, color, orientation and independent lifetime");
+    }
+
     // Render our own native controls on the dispatcher. This fixture never
     // takes a desktop screenshot or reads the user's settings or clipboard.
     static void CheckCapturePreview(HostPreferences prefs, string directory, string language)
@@ -36,6 +82,7 @@ static partial class SelfTest
 
     static void CheckVisualParity(BitmapSource image, string directory, StringBuilder report)
     {
+        CheckPixelTransfer(report);
         using (var icon = App.LoadTrayIcon())
         using (var bitmap = icon.ToBitmap())
         {

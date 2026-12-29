@@ -1,14 +1,16 @@
 # PicoPeg 小木夹 · Windows
 
+[Code signing policy](CODE_SIGNING.md) · [v1.2.8 下载与校验值 / Downloads](https://github.com/ricardo0wu/PicoPeg/releases/tag/v1.2.8)
+
 ## 开始使用 / Getting started
 
 PicoPeg 沿用 ScreenMark 的设置和晾衣架目录。升级前请从托盘退出旧版。如果启用了登录时启动，请先在旧版中关闭，再在新版中重新启用。
 
 PicoPeg keeps your ScreenMark preferences and clothesline. Quit the old app from the tray before upgrading. If you use Launch at login, turn it off in the old app and enable it again in PicoPeg.
 
-支持 Windows 10 22H2 或 Windows 11 x64。完整解压后，以普通用户启动 PicoPeg.exe，保留所有子目录。工具条首次显示在当前工作区底部居中。拖动左端手柄可保存位置。点击画笔、箭头或文字即可在桌面上标注。颜色和笔宽在同一条工具栏上。点「…」使用放大镜、聚光灯和按键显示。
+Intel 和 AMD 电脑使用 x64 包，支持 Windows 10 22H2 和 Windows 11。苹果芯片 Mac 上的 Parallels 虚拟机和其他 Windows 11 ARM64 设备请选择 ARM64 包。完整解压后，以普通用户启动 PicoPeg.exe，保留所有子目录。工具条首次显示在当前工作区底部居中。拖动左端手柄可保存位置。点击画笔、箭头或文字即可在桌面上标注。颜色和笔宽在同一条工具栏上。点「…」使用放大镜、聚光灯和按键显示。
 
-Extract the entire archive and run PicoPeg.exe as a standard user on Windows 10 22H2 or Windows 11 x64. Keep all subdirectories. A new toolbar starts at the bottom center of the work area. Drag its left grip to save a position. Choose a pen, arrow or text tool to draw on the desktop. Colors and width stay on the same toolbar. Use the More menu for the magnifier, spotlight and keystrokes.
+Choose x64 for Windows 10 22H2 or Windows 11 on Intel and AMD. Choose ARM64 for Windows 11 on Arm, including Parallels on Apple silicon. Extract the entire archive and run PicoPeg.exe as a standard user. Keep all subdirectories. A new toolbar starts at the bottom center of the work area. Drag its left grip to save a position. Choose a pen, arrow or text tool to draw on the desktop. Colors and width stay on the same toolbar. Use the More menu for the magnifier, spotlight and keystrokes.
 
 - 选择文字工具（`T`）后点击画布，按 `Ctrl+A` 全选、`Ctrl+X` 剪切、`Ctrl+C` 复制、`Ctrl+V` 粘贴。粘贴会替换选中内容并保留换行。`Ctrl+Z` 撤销，`Ctrl+Y` 或 `Ctrl+Shift+Z` 重做。调整颜色或笔宽后，这些快捷键仍作用于打开的文字框。按 `Enter` 提交，`Shift+Enter` 换行。
 - Select Text (`T`) and click the canvas. Use `Ctrl+A` to select all, `Ctrl+X` to cut, `Ctrl+C` to copy and `Ctrl+V` to paste. Pasting preserves line breaks and replaces selected text. Use `Ctrl+Z` to undo and `Ctrl+Y` or `Ctrl+Shift+Z` to redo. These shortcuts still work on the open annotation after you change a color or stroke width. Press `Enter` to finish or `Shift+Enter` for a new line.
@@ -45,9 +47,9 @@ The baseline host self-test and Windows STA suite reported 13 and 73 PASS lines 
 
 ## Runtime prerequisites / 运行前置条件
 
-The ZIP includes .NET 10 x64 for the WPF host. Recording runs in RecordingWorker/ScreenMark.Recording.Worker.exe (.NET Framework 4.8, built into the supported Windows versions) with its configuration, ScreenRecorderLib.dll and MIT license. The mixed-mode DLL is deliberately excluded from the .NET 10 process.
+The ZIP includes .NET 10 for the selected host architecture. Both packages use an x64 recording worker, which runs under x64 emulation on Windows 11 on Arm. Recording runs in RecordingWorker/ScreenMark.Recording.Worker.exe (.NET Framework 4.8, built into the supported Windows versions) with its configuration, ScreenRecorderLib.dll and MIT license. The mixed-mode DLL is deliberately excluded from the .NET 10 process.
 
-ZIP 内含主程序的 .NET 10 x64 运行时。录屏后端需要 Windows 自带 .NET Framework 4.8、Media Foundation，以及 Microsoft Visual C++ x64 运行库。未捆绑、复制或安装任何 VC++ 组件。缺件会显示明确录屏错误，其他功能仍可使用；不能将此包称为无需前置组件的全新机器录屏认证包。
+ZIP 内含与主程序架构匹配的 .NET 10 运行时。两种安装包均使用独立的 x64 录屏进程，在 Windows 11 ARM64 上通过系统的 x64 兼容层运行。录屏后端需要 Windows 自带 .NET Framework 4.8、Media Foundation，以及 Microsoft Visual C++ x64 运行库。未捆绑、复制或安装任何 VC++ 组件。缺件会显示明确录屏错误，其他功能仍可使用；不能将此包称为无需前置组件的全新机器录屏认证包。
 
 If dependencies are missing, use Microsoft's [official Visual C++ runtime guidance](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist/) and [official x64 installer](https://aka.ms/vc14/vc_redist.x64.exe). Installing it is a separate user/admin action; PicoPeg does not elevate or install it. Windows N/KN may also require the official Media Feature Pack. No prerequisites were installed or changed during this task.
 
@@ -67,6 +69,6 @@ Extract the full ZIP to a permanent folder. In Preferences, enable Launch at log
 
 ## Building the installer
 
-From the repository root, run `bash windows/scripts/package.sh` on macOS or `./windows/scripts/package.ps1` in PowerShell with the .NET SDK specified in `windows/global.json`. Both scripts run the portable tests and produce `windows/artifacts/PicoPeg-win-x64.zip`.
+From the repository root, run `bash windows/scripts/package.sh` on macOS or `./windows/scripts/package.ps1` in PowerShell with the .NET SDK specified in `windows/global.json`. Both scripts run the portable tests and produce `windows/artifacts/PicoPeg-win-x64.zip` by default. To produce `PicoPeg-win-arm64.zip`, pass `arm64` on macOS or `-Architecture arm64` in PowerShell.
 
-With Python 3 and NSIS 3 installed, run `python3 windows/scripts/build-installer.py`. Set `MAKENSIS` if the NSIS compiler is outside your PATH. The script builds the per-user installer from that ZIP and generates an uninstall list for the files it contains.
+With Python 3 and NSIS 3 installed, run `python3 windows/scripts/build-installer.py` or `python3 windows/scripts/build-installer.py --arch arm64` for Windows on Arm. Set `MAKENSIS` if the NSIS compiler is outside your PATH. The script builds the per-user installer from that ZIP and generates an uninstall list for the files it contains.

@@ -32,6 +32,24 @@ internal partial class EditorWindow : Window
     readonly List<History<Document>> pages = [];
     int pageIndex;
     readonly Image image = new();
+    readonly LiveStroke stroke = new() { IsHitTestVisible = false, ClipToBounds = true };
+
+    // Keep completed marks and redactions untouched while the pointer moves.
+    sealed class LiveStroke : FrameworkElement
+    {
+        Mark? mark;
+        internal void Set(Mark? value)
+        {
+            if (ReferenceEquals(mark, value)) return;
+            mark = value;
+            InvalidateVisual();
+        }
+        protected override void OnRender(DrawingContext dc)
+        {
+            if (mark != null) DocumentRenderer.Draw(dc, mark);
+        }
+    }
+
     readonly Canvas surface = new();
     readonly Grid textLayer = new();
     readonly TextBox text = new()
@@ -47,7 +65,8 @@ internal partial class EditorWindow : Window
     int selected = -1;
     PixelPoint start;
     Mark? original, editingText;
-    bool dragging, beautify;
+    bool dragging, beautify, previewPending;
+    PixelPoint lastPointer;
     double zoom = 1;
     string T(string en, string zh) => chinese ? zh : en;
     internal EditorWindow(BitmapSource source, Action<BitmapSource, string> finished, bool chinese, Func<Preferences> preferences, bool whiteboard = false, bool desktop = false, bool testMode = false, Action<Preferences>? persistPreferences = null)
@@ -166,6 +185,7 @@ internal partial class EditorWindow : Window
         image.Width = surface.Width;
         image.Height = surface.Height;
         surface.Children.Add(image);
+        surface.Children.Add(stroke);
         // Keep the hint out of the editable string and the exported document.
         var hint = new TextBlock
         {
@@ -233,6 +253,7 @@ internal partial class EditorWindow : Window
             if (dragging)
             {
                 dragging = false;
+                CancelPreview();
                 Refresh();
             }
         };
@@ -327,6 +348,9 @@ internal partial class EditorWindow : Window
         Closing += (_, e) => { if (output.Busy) e.Cancel = true; };
         Closed += (_, _) =>
         {
+            CancelPreview();
+            image.Source = null;
+            ImageLifetime.Released(this.source.PixelWidth, this.source.PixelHeight);
             if (output.Done) return;
             try { output.Run("cancel", () => Notify(source, "cancel")); }
             catch (Exception ex) { outputStatus.Text = ex.Message; }
@@ -454,21 +478,35 @@ internal partial class EditorWindow : Window
     void Move(object sender, MouseEventArgs e)
     {
         if (!dragging) return;
-        var p = Position(e);
+        lastPointer = Position(e);
+        if (tool != "V") AppendPoint(lastPointer);
+        if (previewPending) return;
+        previewPending = true;
+        CompositionTarget.Rendering += PreviewFrame;
+    }
+    void AppendPoint(PixelPoint p)
+    {
+        if (points[^1] == p) return;
+        if (tool is "F" or "H" || points.Count == 1) points.Add(p);
+        else points[^1] = p;
+    }
+    void CancelPreview()
+    {
+        if (!previewPending) return;
+        CompositionTarget.Rendering -= PreviewFrame;
+        previewPending = false;
+    }
+    void PreviewFrame(object? sender, EventArgs args)
+    {
+        CancelPreview();
+        if (!dragging) return;
         if (tool == "V" && original != null)
-        {
-            var mark = ResizeOrMove(p);
-            Refresh(history.Current.Replace(selected, mark));
-        }
+            Refresh(history.Current.Replace(selected, ResizeOrMove(lastPointer)));
         else if (tool != "V")
         {
-            if (tool is "F" or "H") points.Add(p);
-            else
-            {
-                if (points.Count == 1) points.Add(p);
-                else points[^1] = p;
-            }
-            Refresh(history.Current.Add(new Mark(tool, points.ToArray(), color, tool == "H" ? preferences().HighlighterWidth : width)));
+            var mark = new Mark(tool, points.ToArray(), color, tool == "H" ? preferences().HighlighterWidth : width);
+            if (tool is "M" or "B") Refresh(history.Current.Add(mark));
+            else stroke.Set(mark);
         }
     }
     Mark ResizeOrMove(PixelPoint p) => Keyboard.Modifiers == ModifierKeys.Shift ? original!.Transform(0, 0, Math.Max(.1, 1 + (p.X - start.X) / 100), Math.Max(.1, 1 + (p.Y - start.Y) / 100)) : original!.Transform(p.X - start.X, p.Y - start.Y);
@@ -476,6 +514,8 @@ internal partial class EditorWindow : Window
     {
         if (!dragging) return;
         dragging = false;
+        CancelPreview();
+        if (tool != "V") AppendPoint(Position(e));
         surface.ReleaseMouseCapture();
         if (tool == "V")
         {
@@ -518,15 +558,25 @@ internal partial class EditorWindow : Window
     BitmapSource Render() => DocumentRenderer.Render(source, history.Current, desktop);
     void Refresh(Document? preview = null)
     {
+        stroke.Set(null);
         var document = preview ?? history.Current;
-        var bitmap = !desktop && document.Marks.Length == 0 ? source : DocumentRenderer.Render(source, document, desktop);
-        if (beautify) bitmap = DocumentRenderer.Beautify(bitmap, preferences());
-        surface.Width = bitmap.PixelWidth;
-        surface.Height = bitmap.PixelHeight;
-        image.Width = bitmap.PixelWidth;
-        image.Height = bitmap.PixelHeight;
-        image.Source = bitmap;
-        RefreshToolbar();
+        if (beautify)
+        {
+            var flat = !desktop && document.Marks.Length == 0 ? source : DocumentRenderer.Render(source, document, desktop);
+            var decorated = DocumentRenderer.Beautify(flat, preferences());
+            surface.Width = image.Width = decorated.PixelWidth;
+            surface.Height = image.Height = decorated.PixelHeight;
+            image.Source = decorated;
+        }
+        else
+        {
+            surface.Width = image.Width = source.PixelWidth;
+            surface.Height = image.Height = source.PixelHeight;
+            image.Source = DocumentRenderer.Preview(source, document, desktop);
+        }
+        stroke.Width = surface.Width;
+        stroke.Height = surface.Height;
+        if (preview == null) RefreshToolbar();
     }
     void SaveDrawingPreferences()
     {

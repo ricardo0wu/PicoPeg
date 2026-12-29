@@ -16,6 +16,16 @@ internal static class CanvasBitmap
     {
         width = Math.Clamp(width, 1, 16384);
         height = Math.Clamp(height, 1, 16384);
+        if (background == "Transparent" && pattern == "none")
+        {
+            // The desktop is a transparent coordinate space until a redaction
+            // needs real pixels. The backing store takes about 1 MiB at 4K.
+            int stride = (width + 7) / 8;
+            var bitmap = BitmapSource.Create(width, height, 96, 96, PixelFormats.Indexed1,
+                new BitmapPalette([Colors.Transparent, Colors.Black]), new byte[stride * height], stride);
+            bitmap.Freeze();
+            return bitmap;
+        }
         var visual = new DrawingVisual();
         using (var dc = visual.RenderOpen())
         {
@@ -42,6 +52,7 @@ internal sealed class StudioTestInput
     internal required BitmapSource Frame;
     internal string? Shortcut;
     internal int FramesDrawn;
+    internal long ClockMs { get; set; }
 }
 internal static class DesktopPosition
 {
