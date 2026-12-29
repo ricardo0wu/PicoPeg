@@ -75,6 +75,9 @@ public final class CursorEffectsCanvasView: NSView {
 
     public func resetRenderCache() {
         hasRenderedContent = false
+        renderInput.laserTrail = []
+        renderInput.keystrokeEntries = []
+        renderInput.isLaserPointerActive = false
         lastCursorPoint = nil
         lastHighlightAlpha = 0
         lastHadActiveRipples = false
@@ -97,7 +100,7 @@ public final class CursorEffectsCanvasView: NSView {
         forceRedraw: Bool = false
     ) -> Bool {
         let localRipples: [ClickRipple]
-        if settings.cursorClickAnimationEnabled && (input.isCursorHighlightActive || input.isSpotlightActive) {
+        if settings.cursorClickAnimationEnabled && (input.isCursorHighlightActive || input.isSpotlightActive || input.isLaserPointerActive) {
             let expandedBounds = bounds.insetBy(dx: -120, dy: -120)
             localRipples = input.ripples.filter { ripple in
                 guard !ripple.isExpired(at: input.now) else { return false }
@@ -115,7 +118,12 @@ public final class CursorEffectsCanvasView: NSView {
         let hasCursorHere = input.cursorPointInView != nil
         let hasVisibleHalo = hasCursorHere && input.isCursorHighlightActive && input.cursorHighlightAlphaMultiplier > 0.005
         let hasVisibleZoom = hasCursorHere && input.isZoomActive
+        let hasLaserDot = hasCursorHere && input.isLaserPointerActive
+        let trail = localLaserTrail(input: input)
+        let keys = hasCursorHere ? input.keystrokeEntries : []
+        let keysChanged = keys != renderInput.keystrokeEntries
         let hasContentNow = input.isSpotlightActive || hasVisibleHalo || hasActiveRipples || hasVisibleZoom
+            || hasLaserDot || !trail.isEmpty || !keys.isEmpty
 
         // Secondary display with nothing active now and nothing previously drawn -> skip completely
         if !hasContentNow && !hasRenderedContent && !forceRedraw {
@@ -123,10 +131,12 @@ public final class CursorEffectsCanvasView: NSView {
         }
 
         // Idle detection: skip redraw if nothing visual changed since last frame
-        if !forceRedraw && !hasActiveRipples && !lastHadActiveRipples {
+        if !forceRedraw && !hasActiveRipples && !lastHadActiveRipples
+            && trail.isEmpty && renderInput.laserTrail.isEmpty && !keysChanged {
             let sameFlags =
                 input.isSpotlightActive == lastSpotlightActive &&
                 input.isCursorHighlightActive == lastCursorHighlightActive &&
+                input.isLaserPointerActive == renderInput.isLaserPointerActive &&
                 input.isZoomActive == lastZoomActive
             let sameCursor: Bool = {
                 switch (input.cursorPointInView, lastCursorPoint) {
@@ -146,6 +156,8 @@ public final class CursorEffectsCanvasView: NSView {
 
         var filteredInput = input
         filteredInput.ripples = localRipples
+        filteredInput.laserTrail = trail
+        filteredInput.keystrokeEntries = keys
 
         self.renderInput = filteredInput
         self.settings = settings
@@ -156,6 +168,11 @@ public final class CursorEffectsCanvasView: NSView {
             needsDisplay = true
             lastLocalizedBounds = input.isSpotlightActive ? bounds : currentLocalizedBounds(input: filteredInput, settings: settings)
         } else {
+            // The bottom HUD is independent of the pointer. Don't invalidate the whole
+            // area between the cursor and the HUD on every mouse move.
+            if keysChanged {
+                setNeedsDisplay(CGRect(x: 0, y: 16, width: bounds.width, height: 64))
+            }
             let newBounds = currentLocalizedBounds(input: filteredInput, settings: settings)
             let dirty: CGRect
             if lastLocalizedBounds.isNull {
@@ -184,6 +201,21 @@ public final class CursorEffectsCanvasView: NSView {
         return true
     }
 
+    private func localLaserTrail(input: CursorEffectsRenderInput) -> [LaserTrailPoint] {
+        guard input.isLaserPointerActive, input.laserTrail.count >= 2 else { return [] }
+        let points = input.laserTrail.map { point in
+            LaserTrailPoint(
+                location: Point2D(
+                    x: point.location.x - input.screenOriginInGlobal.x,
+                    y: point.location.y - input.screenOriginInGlobal.y
+                ),
+                timestamp: point.timestamp
+            )
+        }
+        let expandedBounds = bounds.insetBy(dx: -6, dy: -6)
+        return points.contains { expandedBounds.contains($0.location.cgPoint) } ? points : []
+    }
+
     private func currentLocalizedBounds(
         input: CursorEffectsRenderInput,
         settings: AppSettings
@@ -203,7 +235,16 @@ public final class CursorEffectsCanvasView: NSView {
             unionRect = unionRect.union(haloRect)
         }
 
-        if settings.cursorClickAnimationEnabled && (input.isCursorHighlightActive || input.isSpotlightActive) {
+        if input.isLaserPointerActive {
+            if let cursor = input.cursorPointInView {
+                unionRect = unionRect.union(CGRect(x: cursor.x - 24, y: cursor.y - 24, width: 48, height: 48))
+            }
+            for point in input.laserTrail {
+                unionRect = unionRect.union(CGRect(x: point.location.x - 6, y: point.location.y - 6, width: 12, height: 12))
+            }
+        }
+
+        if !input.ripples.isEmpty {
             let maxRippleSize = CGFloat(settings.cursorSize * 1.85 + 24.0)
             for ripple in input.ripples {
                 let lx = CGFloat(ripple.screenLocation.x - input.screenOriginInGlobal.x)

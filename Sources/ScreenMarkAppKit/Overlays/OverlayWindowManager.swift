@@ -84,6 +84,10 @@ public final class OverlayWindowManager {
     }
 
     public func focusActiveAnnotationPanel(activate: Bool = false) {
+        // Refreshes for effects and toolbar visibility must not take focus from an inline edit.
+        if annotationPanels.values.contains(where: { $0.isKeyWindow && $0.firstResponder is NSTextView }) {
+            return
+        }
         let activeScreen = screenContaining(globalPoint: Point2D(NSEvent.mouseLocation))
         if let id = activeScreen?.displayID, let panel = annotationPanels[id] {
             if activate { NSApp.activate(ignoringOtherApps: true) }

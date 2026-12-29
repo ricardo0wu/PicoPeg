@@ -21,18 +21,14 @@ public final class RegionRecordingSelectionController {
     private var panels: [RegionRecordingPanel] = []
     private var isActive = false
     private var onComplete: ((RegionRecordingSelectionOutcome) -> Void)?
-    private var audioConfig: RecordingAudioConfig
 
-    public init() {
-        self.audioConfig = RecordingAudioConfig()
-    }
+    public init() {}
 
     public func begin(
         audioConfig: RecordingAudioConfig,
         onComplete: @escaping @MainActor (RegionRecordingSelectionOutcome) -> Void
     ) {
         cancel(notify: false)
-        self.audioConfig = audioConfig
         self.onComplete = onComplete
         self.isActive = true
         NSApp.activate(ignoringOtherApps: true)
@@ -45,7 +41,9 @@ public final class RegionRecordingSelectionController {
                 screen: screen,
                 audioConfig: audioConfig,
                 onAudioConfigChanged: { [weak self] config in
-                    self?.audioConfig = config
+                    for other in self?.panels ?? [] where other.displayID != screen.displayID {
+                        other.selectionView.updateAudioConfig(config)
+                    }
                 },
                 onStart: { [weak self] screen, rect, config in
                     self?.finish(.start(screen: screen, rect: rect, config: config))
@@ -142,7 +140,7 @@ private final class RegionRecordingPanel: NSPanel {
 }
 
 @MainActor
-private final class RegionRecordingSelectionView: NSView {
+final class RegionRecordingSelectionView: NSView {
     private let screen: NSScreen
     private var audioConfig: RecordingAudioConfig
     private let onAudioConfigChanged: @MainActor (RecordingAudioConfig) -> Void
@@ -151,6 +149,7 @@ private final class RegionRecordingSelectionView: NSView {
     private let onSelectionStartedOnScreen: @MainActor (CGDirectDisplayID) -> Void
 
     private var selection = RegionSelectionSession()
+    private var selectionStart: Point2D?
     private var windowFrames: [Rect2D] = []
     private var toolbarHostingView: NSHostingView<RegionRecordingPreRecordToolbar>!
 
@@ -161,7 +160,8 @@ private final class RegionRecordingSelectionView: NSView {
         onAudioConfigChanged: @escaping @MainActor (RecordingAudioConfig) -> Void,
         onStart: @escaping @MainActor (NSScreen, Rect2D, RegionRecordingSelectionConfig) -> Void,
         onCancel: @escaping @MainActor () -> Void,
-        onSelectionStartedOnScreen: @escaping @MainActor (CGDirectDisplayID) -> Void
+        onSelectionStartedOnScreen: @escaping @MainActor (CGDirectDisplayID) -> Void,
+        windowFrames: [Rect2D]? = nil
     ) {
         self.screen = screen
         self.audioConfig = audioConfig
@@ -170,9 +170,13 @@ private final class RegionRecordingSelectionView: NSView {
         self.onCancel = onCancel
         self.onSelectionStartedOnScreen = onSelectionStartedOnScreen
         super.init(frame: frame)
-        Task { @MainActor [weak self] in
-            guard let self else { return }
-            self.windowFrames = await ShareableWindowService.windowFrames(on: screen)
+        if let windowFrames {
+            self.windowFrames = windowFrames
+        } else {
+            Task { @MainActor [weak self] in
+                let frames = await ShareableWindowService.windowFrames(on: screen)
+                self?.windowFrames = frames
+            }
         }
         let toolbar = RegionRecordingPreRecordToolbar(
             audioConfig: audioConfig,
@@ -194,7 +198,13 @@ private final class RegionRecordingSelectionView: NSView {
     override var acceptsFirstResponder: Bool { true }
     override var isOpaque: Bool { false }
 
+    func updateAudioConfig(_ config: RecordingAudioConfig) {
+        audioConfig = config
+        refreshToolbar()
+    }
+
     func resetSelection() {
+        selectionStart = nil
         selection = RegionSelectionSession()
         toolbarHostingView.isHidden = true
         needsDisplay = true
@@ -223,7 +233,7 @@ private final class RegionRecordingSelectionView: NSView {
     }
 
     private func startRecording() {
-        guard let rect = selection.rect, rect.width >= 4, rect.height >= 4 else { return }
+        guard let rect = selection.rect, selection.isAdjusting, !selection.isDragging else { return }
         onStart(screen, rect, RegionRecordingSelectionConfig(audioConfig: audioConfig))
     }
 
@@ -259,93 +269,106 @@ private final class RegionRecordingSelectionView: NSView {
     private func layoutToolbar(near rect: Rect2D) {
         toolbarHostingView.layoutSubtreeIfNeeded()
         let size = toolbarHostingView.fittingSize
-        var x = CGFloat(rect.maxX) - size.width
-        let y = CGFloat(rect.minY) - size.height - 10
-        x = min(max(8, x), bounds.maxX - size.width - 8)
-        toolbarHostingView.frame = CGRect(x: x, y: y, width: size.width, height: size.height)
+        let visible = bounds.intersection(screen.visibleFrame.offsetBy(dx: -screen.frame.minX, dy: -screen.frame.minY))
+        let area = (visible.isEmpty ? bounds : visible).insetBy(dx: 8, dy: 8)
+        let x = max(area.minX, min(rect.maxX - size.width, area.maxX - size.width))
+        let below = rect.minY - size.height - 10
+        let above = rect.maxY + 10
+        let y = below >= area.minY ? below : (above + size.height <= area.maxY ? above : area.minY)
+        toolbarHostingView.frame = CGRect(x: x, y: min(y, area.maxY - size.height), width: size.width, height: size.height)
     }
 
     override func mouseDown(with event: NSEvent) {
-        let pt = Point2D(convert(event.locationInWindow, from: nil))
-        if let handle = selection.handle(at: pt) {
+        if window?.isVisible == true { window?.makeKey() }
+        window?.makeFirstResponder(self)
+        let point = Point2D(convert(event.locationInWindow, from: nil))
+        selectionStart = nil
+        selection.setHoveredWindow(nil)
+        if let handle = selection.handle(at: point) {
             selection.beginResize(handle)
-            needsDisplay = true
-            return
+        } else if selection.isAdjusting, selection.rect?.contains(point) == true {
+            selection.beginMove(at: point)
+        } else {
+            onSelectionStartedOnScreen(screen.displayID)
+            selectionStart = point
+            selection.begin(at: point)
         }
-        if let rect = selection.rect, selection.isAdjusting, rect.contains(pt) {
-            selection.beginMove(at: pt)
-            needsDisplay = true
-            return
-        }
-        if let hover = WindowSnapEngine.windowContaining(pt, in: windowFrames) {
-            selection.begin(at: Point2D(x: hover.midX, y: hover.midY))
-            selection.endDrag()
-            selection.setHoveredWindow(hover)
-            needsDisplay = true
-            refreshToolbar()
-            return
-        }
-        onSelectionStartedOnScreen(screen.displayID)
-        selection.begin(at: pt)
+        refreshToolbar()
         needsDisplay = true
     }
 
     override func mouseDragged(with event: NSEvent) {
-        let pt = Point2D(convert(event.locationInWindow, from: nil))
-        selection.setHoveredWindow(WindowSnapEngine.windowContaining(pt, in: windowFrames))
-        if selection.isDragging {
-            selection.update(to: pt, in: boundsRect)
-            needsDisplay = true
-            refreshToolbar()
-        }
+        guard selection.isDragging else { return }
+        let point = Point2D(convert(event.locationInWindow, from: nil))
+        selection.setHoveredWindow(WindowSnapEngine.windowContaining(point, in: windowFrames))
+        selection.update(to: point, in: boundsRect)
+        needsDisplay = true
     }
 
     override func mouseUp(with event: NSEvent) {
-        let pt = Point2D(convert(event.locationInWindow, from: nil))
-        if selection.isDragging {
-            if let hover = selection.hoveredWindowRect, !selection.isAdjusting {
-                selection.begin(at: Point2D(x: hover.minX, y: hover.minY))
-                selection.update(to: Point2D(x: hover.maxX, y: hover.maxY), in: boundsRect)
-            } else {
-                selection.update(to: pt, in: boundsRect)
-            }
-            selection.endDrag()
-            needsDisplay = true
-            refreshToolbar()
+        guard selection.isDragging else { return }
+        let point = Point2D(convert(event.locationInWindow, from: nil))
+        // Only a click selects a whole window. A drag may start and end inside it.
+        if let start = selectionStart, start.distance(to: point) <= 3,
+           let frame = WindowSnapEngine.windowContaining(start, in: windowFrames) {
+            selection.setHoveredWindow(nil)
+            selection.begin(at: Point2D(x: frame.minX, y: frame.minY))
+            selection.update(to: Point2D(x: frame.maxX, y: frame.maxY), in: boundsRect)
+        } else {
+            selection.update(to: point, in: boundsRect)
         }
+        selectionStart = nil
+        selection.setHoveredWindow(nil)
+        selection.endDrag()
+        refreshToolbar()
+        needsDisplay = true
     }
 
     override func mouseMoved(with event: NSEvent) {
-        let pt = Point2D(convert(event.locationInWindow, from: nil))
-        selection.setHoveredWindow(WindowSnapEngine.windowContaining(pt, in: windowFrames))
+        guard !selection.isAdjusting else { return }
+        let point = Point2D(convert(event.locationInWindow, from: nil))
+        selection.setHoveredWindow(WindowSnapEngine.windowContaining(point, in: windowFrames))
         needsDisplay = true
     }
 
     override func keyDown(with event: NSEvent) {
         if event.keyCode == 53 { onCancel(); return }
-        if event.keyCode == 49 {
-            selection.isSpaceHeld = true
+        guard event.modifierFlags.intersection([.command, .control, .option]).isEmpty else {
+            super.keyDown(with: event)
             return
         }
-        super.keyDown(with: event)
+        let step = event.modifierFlags.contains(.shift) ? 10.0 : 1.0
+        switch event.keyCode {
+        case 36, 76:
+            if !event.isARepeat { startRecording() }
+        case 49:
+            selection.isSpaceHeld = true
+        case 123...126 where !selection.isDragging:
+            let dx = event.keyCode == 123 ? -step : (event.keyCode == 124 ? step : 0)
+            let dy = event.keyCode == 125 ? -step : (event.keyCode == 126 ? step : 0)
+            selection.nudge(dx: dx, dy: dy, in: boundsRect)
+            refreshToolbar()
+            needsDisplay = true
+        default:
+            super.keyDown(with: event)
+        }
     }
 
     override func keyUp(with event: NSEvent) {
-        if event.keyCode == 49 { selection.isSpaceHeld = false }
+        if event.keyCode == 49 { selection.isSpaceHeld = false; return }
         super.keyUp(with: event)
     }
 
     override func draw(_ dirtyRect: NSRect) {
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
-        ctx.setFillColor(NSColor.black.withAlphaComponent(0.42).cgColor)
-        ctx.fill(bounds)
-        if let rect = selection.rect {
-            let hole = CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height)
-            ctx.clear(hole)
-            ctx.setStrokeColor(NSColor.systemRed.cgColor)
-            ctx.setLineWidth(2)
-            ctx.stroke(hole.insetBy(dx: -1, dy: -1))
-        }
+        RegionSelectionHUDRenderer.render(
+            in: ctx,
+            bounds: bounds,
+            selectionRect: selection.rect,
+            scale: Double(screen.backingScaleFactor),
+            isAdjusting: selection.isAdjusting,
+            hoveredWindowRect: selection.rect == nil ? selection.hoveredWindowRect : nil
+        )
     }
 }
 

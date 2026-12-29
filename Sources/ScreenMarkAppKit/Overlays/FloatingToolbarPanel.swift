@@ -48,6 +48,7 @@ public final class HoverTooltipState: ObservableObject {
 public final class FloatingToolbarPanel: NSPanel {
     public var hasUserPositioned = false
     private var didPlaceToolbar = false
+    private var singleRowWidth: CGFloat = 0
     private let hostingView: NSHostingView<FloatingToolbarView>
     public let tooltipState = HoverTooltipState(delaySeconds: 2.0)
     private nonisolated(unsafe) var screenParametersObserver: NSObjectProtocol?
@@ -80,6 +81,7 @@ public final class FloatingToolbarPanel: NSPanel {
         hosting.frame = self.contentRect(forFrameRect: self.frame)
         self.contentView = hosting
         hosting.layoutSubtreeIfNeeded()
+        singleRowWidth = ceil(hosting.fittingSize.width) + 24
 
         screenParametersObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification,
@@ -101,6 +103,17 @@ public final class FloatingToolbarPanel: NSPanel {
     public override var canBecomeKey: Bool { false }
     public override var canBecomeMain: Bool { false }
 
+    /// Preserve the full button hit areas on narrow displays, including 1024-point projectors.
+    func fittedSize(forVisibleWidth width: CGFloat) -> NSSize {
+        let wrap = singleRowWidth + 16 > width
+        if hostingView.rootView.wrapControls != wrap {
+            hostingView.rootView.wrapControls = wrap
+            hostingView.layoutSubtreeIfNeeded()
+        }
+        let fit = hostingView.fittingSize
+        return NSSize(width: ceil(fit.width) + 24, height: ceil(fit.height) + 18)
+    }
+
     public func clampFrameToVisibleScreens(preferredScreen: NSScreen? = nil) {
         var visibleFrames = NSScreen.screens.map { Rect2D($0.visibleFrame) }
         if visibleFrames.isEmpty, let fallback = preferredScreen ?? NSScreen.main {
@@ -109,8 +122,13 @@ public final class FloatingToolbarPanel: NSPanel {
         guard !visibleFrames.isEmpty else { return }
 
         let currentRect = Rect2D(frame)
-        let clamped = GeometryEngine.clampRect(currentRect, intoVisibleFrames: visibleFrames, margin: 8.0)
-        if abs(clamped.x - currentRect.x) > 0.5 || abs(clamped.y - currentRect.y) > 0.5 {
+        var target = currentRect
+        if let screen = self.screen ?? preferredScreen ?? NSScreen.main {
+            let size = fittedSize(forVisibleWidth: screen.visibleFrame.width)
+            target = Rect2D(x: frame.midX - size.width / 2, y: frame.maxY - size.height, width: size.width, height: size.height)
+        }
+        let clamped = GeometryEngine.clampRect(target, intoVisibleFrames: visibleFrames, margin: 8.0)
+        if clamped != currentRect {
             setFrame(clamped.cgRect, display: true)
         }
     }
@@ -119,17 +137,15 @@ public final class FloatingToolbarPanel: NSPanel {
         if visible {
             // State changes also call setVisible. Keep the same screen and drag position.
             guard !isVisible else { return }
-            hostingView.layoutSubtreeIfNeeded()
-            let fit = hostingView.fittingSize
-            let targetWidth = max(1020, ceil(fit.width) + 24)
-            let targetHeight: CGFloat = 104
-            if !didPlaceToolbar || abs(frame.width - targetWidth) > 2 {
+            let targetScreen = (didPlaceToolbar ? self.screen : nil) ?? screen ?? NSScreen.main
+            let size = fittedSize(forVisibleWidth: targetScreen?.visibleFrame.width ?? .infinity)
+            if !didPlaceToolbar || frame.size != size {
                 var origin = frame.origin
-                if !didPlaceToolbar, !hasUserPositioned, let screen = screen ?? NSScreen.main {
-                    origin.x = screen.visibleFrame.midX - targetWidth / 2.0
-                    origin.y = screen.visibleFrame.maxY - targetHeight - 10.0
+                if !didPlaceToolbar, !hasUserPositioned, let screen = targetScreen {
+                    origin.x = screen.visibleFrame.midX - size.width / 2.0
+                    origin.y = screen.visibleFrame.maxY - size.height - 10.0
                 }
-                setFrame(NSRect(origin: origin, size: NSSize(width: targetWidth, height: targetHeight)), display: true)
+                setFrame(NSRect(origin: origin, size: size), display: true)
                 clampFrameToVisibleScreens(preferredScreen: screen)
                 didPlaceToolbar = true
             }
@@ -146,10 +162,11 @@ public final class FloatingToolbarPanel: NSPanel {
 struct FloatingToolbarView: View {
     @ObservedObject var controller: AppController
     @ObservedObject var tooltipState: HoverTooltipState
+    var wrapControls = false
 
     var body: some View {
         VStack(spacing: 6) {
-            HStack(spacing: 5) {
+            let tools = HStack(spacing: 5) {
                 // Dedicated window drag handle
                 ZStack {
                     RoundedRectangle(cornerRadius: 6, style: .continuous)
@@ -228,9 +245,8 @@ struct FloatingToolbarView: View {
                             )
                     }
                 }
-
-                Divider().frame(height: 22)
-
+            }
+            let actions = HStack(spacing: 5) {
                 // Stroke width, highlighter width & linked text size compact adjuster
                 let isTextMode = controller.state.activeTool == .text
                 let isHighlighterMode = controller.state.activeTool == .highlighter
@@ -323,9 +339,9 @@ struct FloatingToolbarView: View {
                 ToolIconButton(
                     hoverID: "act-undo",
                     systemName: "arrow.uturn.backward",
-                    helpText: controller.state.activeDocument.canUndo ? L10n.string("toolbar.undo_tooltip") : L10n.string("toolbar.undo_disabled_tooltip"),
+                    helpText: controller.canUndoAnnotation ? L10n.string("toolbar.undo_tooltip") : L10n.string("toolbar.undo_disabled_tooltip"),
                     isSelected: false,
-                    disabled: !controller.state.activeDocument.canUndo,
+                    disabled: !controller.canUndoAnnotation,
                     tooltipState: tooltipState
                 ) {
                     controller.undoAnnotation()
@@ -334,9 +350,9 @@ struct FloatingToolbarView: View {
                 ToolIconButton(
                     hoverID: "act-redo",
                     systemName: "arrow.uturn.forward",
-                    helpText: controller.state.activeDocument.canRedo ? L10n.string("toolbar.redo_tooltip") : L10n.string("toolbar.redo_disabled_tooltip"),
+                    helpText: controller.canRedoAnnotation ? L10n.string("toolbar.redo_tooltip") : L10n.string("toolbar.redo_disabled_tooltip"),
                     isSelected: false,
-                    disabled: !controller.state.activeDocument.canRedo,
+                    disabled: !controller.canRedoAnnotation,
                     tooltipState: tooltipState
                 ) {
                     controller.redoAnnotation()
@@ -402,10 +418,24 @@ struct FloatingToolbarView: View {
                     controller.exitAnnotationMode()
                 }
             }
+            Group {
+                if wrapControls {
+                    VStack(spacing: 5) {
+                        tools
+                        actions
+                    }
+                } else {
+                    HStack(spacing: 5) {
+                        tools
+                        Divider().frame(height: 22)
+                        actions
+                    }
+                }
+            }
             .padding(.horizontal, 12)
             .padding(.vertical, 7)
-            .background(.ultraThinMaterial, in: Capsule())
-            .overlay(Capsule().strokeBorder(Color.white.opacity(0.22), lineWidth: 1))
+            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 21))
+            .overlay(RoundedRectangle(cornerRadius: 21).strokeBorder(Color.white.opacity(0.22), lineWidth: 1))
             .shadow(color: .black.opacity(0.28), radius: 12, y: 5)
             .fixedSize()
 
@@ -449,6 +479,13 @@ struct FloatingToolbarView: View {
                 disabled: pages.currentIndex + 1 >= pages.pageCount,
                 tooltipState: tooltipState
             ) { controller.whiteboardNextPage() }
+            ToolIconButton(
+                hoverID: "wb-insert",
+                systemName: "plus",
+                helpText: L10n.string("toolbar.whiteboard_insert"),
+                isSelected: false,
+                tooltipState: tooltipState
+            ) { controller.whiteboardInsertPage() }
         }
         .padding(.horizontal, 6)
         .padding(.vertical, 3)
@@ -776,6 +813,7 @@ private struct DragHandleTrackingRepresentable: NSViewRepresentable {
                 panel.hasUserPositioned = true
             }
             window?.performDrag(with: event)
+            (window as? FloatingToolbarPanel)?.clampFrameToVisibleScreens()
         }
     }
 }

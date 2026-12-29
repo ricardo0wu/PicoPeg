@@ -79,6 +79,26 @@ struct RecordingCoreTests {
         #expect(mixed.right[1] < 1.2)
     }
 
+    @Test("Video and audio skip every pause without a frozen interval on resume")
+    func mediaPauseTiming() {
+        var clock = RecordingSessionClock()
+        var timeline = RecordingMonotonicTimeline()
+        #expect(clock.outputTimestamp(for: 200) == nil)
+        clock.start(at: 40)
+        #expect(timeline.acceptVideo(clock.outputTimestamp(for: 200)!) == 200)
+        clock.pause(at: 41)
+        #expect(clock.outputTimestamp(for: 204) == nil)
+        clock.resume(at: 45)
+        #expect(timeline.acceptVideo(clock.outputTimestamp(for: 205)!) == 201)
+        #expect(timeline.acceptAudio(clock.outputTimestamp(for: 205.25)!) == 201.25)
+        clock.pause(at: 46)
+        clock.resume(at: 49)
+        #expect(timeline.acceptVideo(clock.outputTimestamp(for: 209.5)!) == 202.5)
+        #expect(timeline.acceptAudio(clock.outputTimestamp(for: 209.75)!) == 202.75)
+        #expect(clock.outputTimestamp(for: .infinity) == nil)
+        #expect(clock.elapsed(at: 49.5) == 2.5)
+    }
+
     @Test("RecordingOutputNaming is collision-safe")
     func recordingOutputNaming() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

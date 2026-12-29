@@ -19,6 +19,7 @@ public final class InlineTextEditorOverlay: NSObject, NSTextFieldDelegate {
     private var blurView: NSVisualEffectView?
     private var textField: NSTextField?
     private weak var hostView: NSView?
+    private var canvasBounds: CGRect?
 
     private var origin: Point2D?
     private var currentStyle: StrokeColorStyle = .solid(.presentifyRed)
@@ -27,6 +28,7 @@ public final class InlineTextEditorOverlay: NSObject, NSTextFieldDelegate {
 
     public var onCommit: ((String, Point2D, Double, StrokeColorStyle, AnnotationItem?) -> Void)?
     public var onEscapeAfterCommit: (() -> Void)?
+    var onHistoryChange: ((NSTextView?) -> Void)?
 
     public override init() {
         super.init()
@@ -45,10 +47,11 @@ public final class InlineTextEditorOverlay: NSObject, NSTextFieldDelegate {
         return container.frame.contains(point)
     }
 
-    public func open(request: TextEditorRequest, in parentView: NSView) {
+    public func open(request: TextEditorRequest, in parentView: NSView, canvasBounds: CGRect? = nil) {
         dismissWithoutCommit()
 
         self.hostView = parentView
+        self.canvasBounds = canvasBounds
         self.origin = request.origin
         self.currentStyle = request.style
         self.currentFontSize = request.fontSize
@@ -63,7 +66,6 @@ public final class InlineTextEditorOverlay: NSObject, NSTextFieldDelegate {
             font: font,
             padX: padX,
             padY: padY,
-            originX: request.origin.x,
             in: parentView.bounds
         )
 
@@ -139,6 +141,7 @@ public final class InlineTextEditorOverlay: NSObject, NSTextFieldDelegate {
             if !request.initialText.isEmpty {
                 editor.selectedRange = NSRange(location: (request.initialText as NSString).length, length: 0)
             }
+            onHistoryChange?(editor)
         }
     }
 
@@ -161,7 +164,6 @@ public final class InlineTextEditorOverlay: NSObject, NSTextFieldDelegate {
             font: font,
             padX: padX,
             padY: padY,
-            originX: origin.x,
             in: parentBounds
         )
 
@@ -169,9 +171,7 @@ public final class InlineTextEditorOverlay: NSObject, NSTextFieldDelegate {
         let topEdge = frame.maxY
         frame.size = newSize
         frame.origin.y = max(12, topEdge - newSize.height)
-        if frame.maxX > parentBounds.width - 12 {
-            frame.origin.x = max(12, parentBounds.width - 12 - newSize.width)
-        }
+        frame.origin.x = max(12, min(origin.x - padX, parentBounds.width - 12 - newSize.width))
         if frame.maxY > parentBounds.height - 12 {
             frame.origin.y = max(12, parentBounds.height - 12 - newSize.height)
         }
@@ -205,8 +205,9 @@ public final class InlineTextEditorOverlay: NSObject, NSTextFieldDelegate {
         let style = currentStyle
         let parent = hostView
 
+        let finalOrigin = fittedOrigin(for: rawText, at: origin)
         dismissWithoutCommit()
-        onCommit?(rawText, origin, fontSize, style, existing)
+        onCommit?(rawText, finalOrigin, fontSize, style, existing)
         if let parent {
             parent.window?.makeFirstResponder(parent)
             parent.needsDisplay = true
@@ -215,16 +216,36 @@ public final class InlineTextEditorOverlay: NSObject, NSTextFieldDelegate {
     }
 
     public func dismissWithoutCommit() {
+        if isActive { onHistoryChange?(nil) }
         containerView?.removeFromSuperview()
         containerView = nil
         blurView = nil
         textField = nil
         origin = nil
+        canvasBounds = nil
         editingExistingItem = nil
+    }
+
+    /// Use the same font metrics as the rendered annotation, including baselines
+    /// below the click for multiline text. A capture selection may be smaller than the host.
+    private func fittedOrigin(for text: String, at point: Point2D) -> Point2D {
+        guard let bounds = canvasBounds ?? hostView?.bounds, !bounds.isEmpty else { return point }
+        let content = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !content.isEmpty else { return point }
+        let item = AnnotationItem(
+            geometry: .text(origin: point, content: content, fontSize: currentFontSize),
+            style: currentStyle, lineWidth: 0
+        )
+        let box = GeometryEngine.boundingBox(of: item)
+        // Keep the start of oversized text visible when the whole block cannot fit.
+        let x = max(bounds.minX, min(box.minX, bounds.maxX - box.width))
+        let y = min(bounds.maxY, max(box.maxY, bounds.minY + box.height))
+        return Point2D(x: point.x + (x - box.minX), y: point.y + (y - box.maxY))
     }
 
     public func controlTextDidChange(_ obj: Notification) {
         resizeContainerToFit()
+        onHistoryChange?(textField?.currentEditor() as? NSTextView)
     }
 
     public func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
@@ -266,7 +287,6 @@ public final class InlineTextEditorOverlay: NSObject, NSTextFieldDelegate {
             font: font,
             padX: 14,
             padY: 8,
-            originX: origin.x,
             in: parentBounds
         )
         var frame = container.frame
@@ -274,9 +294,7 @@ public final class InlineTextEditorOverlay: NSObject, NSTextFieldDelegate {
             let topEdge = frame.maxY
             frame.size = newSize
             frame.origin.y = max(12, topEdge - newSize.height)
-            if frame.maxX > parentBounds.width - 12 {
-                frame.origin.x = max(12, parentBounds.width - 12 - newSize.width)
-            }
+            frame.origin.x = max(12, min(origin.x - 14, parentBounds.width - 12 - newSize.width))
             if frame.maxY > parentBounds.height - 12 {
                 frame.origin.y = max(12, parentBounds.height - 12 - newSize.height)
             }
@@ -289,7 +307,6 @@ public final class InlineTextEditorOverlay: NSObject, NSTextFieldDelegate {
         font: NSFont,
         padX: CGFloat,
         padY: CGFloat,
-        originX: Double,
         in parentBounds: NSRect
     ) -> NSSize {
         let lines = text.isEmpty
@@ -304,8 +321,7 @@ public final class InlineTextEditorOverlay: NSObject, NSTextFieldDelegate {
         }
         let minW = min(168.0, max(64.0, parentBounds.width - 24.0))
         let maxBoundW = max(minW, parentBounds.width - 24.0)
-        let maxAvailW = min(maxBoundW, max(min(200.0, maxBoundW), parentBounds.width - CGFloat(originX) - 24.0))
-        let width = min(maxAvailW, max(minW, ceil(maxLineW) + padX * 2 + 36.0))
+        let width = min(maxBoundW, max(minW, ceil(maxLineW) + padX * 2 + 36.0))
         let lineCount = max(1, lines.count)
         let maxAvailH = max(36.0, parentBounds.height - 24.0)
         let height = min(maxAvailH, CGFloat(lineCount) * lineHeight(for: font) + ceil(font.pointSize * 0.12) + padY * 2)

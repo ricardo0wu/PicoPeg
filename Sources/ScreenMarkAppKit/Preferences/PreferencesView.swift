@@ -86,6 +86,8 @@ struct PreferencesView: View {
                     ShortcutsSettingsTab(controller: controller)
                 }
             }
+            // Native picker menus cache their titles when only the application language changes.
+            .id(controller.settings.language)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .frame(width: 700, height: 675)
@@ -116,7 +118,8 @@ private struct GeneralSettingsTab: View {
             Section(L10n.string("prefs.general.section_screenshots")) {
                 Toggle(L10n.string("prefs.general.auto_save_screenshots"), isOn: $controller.settings.autoSaveSessionScreenshots)
                 HStack {
-                    TextField(L10n.string("prefs.general.save_directory"), text: $controller.settings.screenshotDirectoryPath)
+                    TextField(L10n.string("prefs.general.save_directory"), text: $controller.settings.screenshotDirectoryPath,
+                              prompt: Text(controller.settings.effectiveScreenshotDirectoryPath))
                     Button(L10n.string("prefs.general.choose_directory")) {
                         let panel = NSOpenPanel()
                         panel.canChooseFiles = false
@@ -143,8 +146,8 @@ private struct GeneralSettingsTab: View {
                     TextField(
                         L10n.string("prefs.recording.save_directory"),
                         text: Binding(
-                            get: { controller.settings.recordingDirectoryPath ?? controller.settings.screenshotDirectoryPath },
-                            set: { controller.settings.recordingDirectoryPath = $0 }
+                            get: { controller.settings.recordingDirectoryPath ?? "" },
+                            set: { controller.settings.recordingDirectoryPath = $0.isEmpty ? nil : $0 }
                         )
                     )
                     Button(L10n.string("prefs.general.choose_directory")) {
@@ -157,6 +160,9 @@ private struct GeneralSettingsTab: View {
                         }
                     }
                 }
+                Text(L10n.string("prefs.recording.directory_hint"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
 
             Section(L10n.string("prefs.general.section_permissions")) {
@@ -171,13 +177,23 @@ private struct GeneralSettingsTab: View {
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
-                    if !hasScreenRecording {
+                    if hasScreenRecording {
+                        Text(L10n.string("prefs.general.granted")).foregroundStyle(.secondary)
+                    } else {
                         Button(L10n.string("prefs.general.reset_and_reauthorize")) {
-                            PermissionsService.shared.resetStaleScreenRecordingEntryAndOpenSettings()
+                            let alert = NSAlert()
+                            alert.messageText = L10n.string("prefs.general.reset_permission_title")
+                            alert.informativeText = L10n.string("prefs.general.reset_permission_message")
+                            alert.addButton(withTitle: L10n.string("recording.action.cancel"))
+                            alert.addButton(withTitle: L10n.string("prefs.general.reset_and_reauthorize"))
+                            if alert.runModal() == .alertSecondButtonReturn {
+                                PermissionsService.shared.resetStaleScreenRecordingEntryAndOpenSettings()
+                            }
                         }
+                        .disabled(controller.state.isAnyRegionRecordingFlowActive)
                     }
-                    Button(hasScreenRecording ? L10n.string("prefs.general.granted") : L10n.string("prefs.general.open_system_settings")) {
-                        PermissionsService.shared.requestScreenRecordingPermission()
+                    Button(L10n.string("prefs.general.open_system_settings")) {
+                        if !hasScreenRecording { PermissionsService.shared.requestScreenRecordingPermission() }
                         PermissionsService.shared.openScreenRecordingSettings()
                     }
                 }
@@ -193,7 +209,10 @@ private struct GeneralSettingsTab: View {
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Button(hasAccessibility ? L10n.string("prefs.general.granted") : L10n.string("prefs.general.open_system_settings")) {
+                    if hasAccessibility {
+                        Text(L10n.string("prefs.general.granted")).foregroundStyle(.secondary)
+                    }
+                    Button(L10n.string("prefs.general.open_system_settings")) {
                         PermissionsService.shared.openAccessibilitySettings()
                     }
                 }
@@ -208,8 +227,14 @@ private struct GeneralSettingsTab: View {
                     .font(.caption)
 
                     Button(L10n.string("prefs.general.relaunch_app")) {
-                        PermissionsService.shared.relaunchApp()
+                        guard controller.canTerminate() else { return }
+                        do {
+                            try PermissionsService.shared.relaunchApp()
+                        } catch {
+                            controller.showBanner(L10n.format("banner.relaunch_failed", error.localizedDescription))
+                        }
                     }
+                    .disabled(controller.state.isRegionRecordingActive)
                     .font(.caption)
                 }
             }
@@ -383,21 +408,20 @@ private struct WhiteboardSettingsTab: View {
             }
 
             Section(L10n.string("prefs.whiteboard.section_preview")) {
-                let bg = controller.settings.whiteboardTheme
-                    .backgroundColor(customColor: controller.settings.whiteboardCustomColor)
-                    .withAlpha(controller.settings.whiteboardOpacity)
-                    .swiftUIColor
-                ZStack {
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(bg)
-                        .frame(height: 110)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .strokeBorder(Color.secondary.opacity(0.3), lineWidth: 1)
-                        )
-                    Text(L10n.format("prefs.whiteboard.preview_text", controller.settings.whiteboardTheme.displayName, controller.settings.whiteboardPattern.displayName))
+                let settings = controller.settings
+                let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+                Canvas { context, size in
+                    context.withCGContext { cg in
+                        WhiteboardRenderer.render(in: cg, bounds: CGRect(origin: .zero, size: size), settings: settings)
+                    }
+                }
+                .frame(height: 110)
+                .clipShape(shape)
+                .overlay(shape.strokeBorder(Color.secondary.opacity(0.3), lineWidth: 1))
+                .overlay {
+                    Text(L10n.format("prefs.whiteboard.preview_text", settings.whiteboardTheme.displayName, settings.whiteboardPattern.displayName))
                         .font(.callout.weight(.medium))
-                        .foregroundStyle(controller.settings.whiteboardTheme.isDark ? Color.white : Color.black.opacity(0.7))
+                        .foregroundStyle(settings.hasDarkWhiteboardBackground ? Color.white : Color.black.opacity(0.75))
                 }
             }
         }
@@ -452,7 +476,7 @@ private struct ShortcutsSettingsTab: View {
                             isRecording: recordingAction == action,
                             onStartRecording: {
                                 conflictMessage = nil
-                                recordingAction = action
+                                recordShortcut(action)
                             },
                             onRecorded: { newCombo in
                                 if let conflicting = controller.settings.conflictingAction(for: newCombo, excluding: action) {
@@ -461,14 +485,14 @@ private struct ShortcutsSettingsTab: View {
                                         newCombo.displayString,
                                         conflicting.displayName
                                     )
-                                    recordingAction = nil
+                                    recordShortcut(nil)
                                 } else {
                                     conflictMessage = nil
                                     controller.settings.shortcuts[action] = newCombo
-                                    recordingAction = nil
+                                    recordShortcut(nil)
                                 }
                             },
-                            onCancel: { recordingAction = nil }
+                            onCancel: { if recordingAction == action { recordShortcut(nil) } }
                         )
                     }
                 }
@@ -482,28 +506,27 @@ private struct ShortcutsSettingsTab: View {
                     Spacer()
                     Button(L10n.string("prefs.shortcuts.reset_defaults")) {
                         conflictMessage = nil
-                        recordingAction = nil
+                        recordShortcut(nil)
                         controller.resetShortcutsToDefaults()
                     }
                 }
             }
         }
         .formStyle(.grouped)
-        .onChange(of: recordingAction) { oldValue, newValue in
-            if oldValue == nil && newValue != nil {
-                controller.suspendGlobalHotKeys()
-            } else if oldValue != nil && newValue == nil {
-                controller.resumeGlobalHotKeys()
-            }
+        .onDisappear { recordShortcut(nil) }
+    }
+
+    private func recordShortcut(_ action: GlobalHotKeyAction?) {
+        if recordingAction == nil, action != nil {
+            controller.suspendGlobalHotKeys()
+        } else if recordingAction != nil, action == nil {
+            controller.resumeGlobalHotKeys()
         }
-        .onDisappear {
-            if recordingAction != nil {
-                recordingAction = nil
-                controller.resumeGlobalHotKeys()
-            }
-        }
+        recordingAction = action
     }
 }
+
+// MARK: - Shared settings controls
 
 private struct SliderRow: View {
     let title: String
@@ -563,7 +586,7 @@ private struct ShortcutRecorderButton: View {
     }
 }
 
-private struct ShortcutKeyCaptureRepresentable: NSViewRepresentable {
+struct ShortcutKeyCaptureRepresentable: NSViewRepresentable {
     let isActive: Bool
     let onRecorded: (KeyCombo) -> Void
     let onCancel: () -> Void
@@ -590,6 +613,25 @@ private struct ShortcutKeyCaptureRepresentable: NSViewRepresentable {
         var onRecorded: ((KeyCombo) -> Void)?
         var onCancel: (() -> Void)?
 
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            let center = NotificationCenter.default
+            center.removeObserver(self, name: NSWindow.willCloseNotification, object: nil)
+            center.removeObserver(self, name: NSWindow.didResignKeyNotification, object: nil)
+            guard let window else { return }
+            for name in [NSWindow.willCloseNotification, NSWindow.didResignKeyNotification] {
+                center.addObserver(self, selector: #selector(cancelForWindowChange), name: name, object: window)
+            }
+        }
+
+        @objc private func cancelForWindowChange() {
+            // A retained preferences window can close without resigning its first responder.
+            guard isRecordingActive else { return }
+            isRecordingActive = false
+            onCancel?()
+            if window?.firstResponder === self { window?.makeFirstResponder(nil) }
+        }
+
         override var acceptsFirstResponder: Bool { true }
 
         override func resignFirstResponder() -> Bool {
@@ -603,7 +645,10 @@ private struct ShortcutKeyCaptureRepresentable: NSViewRepresentable {
         }
 
         override func keyDown(with event: NSEvent) {
-            guard isRecordingActive else { return }
+            guard isRecordingActive else {
+                super.keyDown(with: event)
+                return
+            }
             if event.keyCode == 53 { // Esc 取消录制
                 isRecordingActive = false
                 onCancel?()

@@ -64,15 +64,15 @@ public protocol PermissionChecking: AnyObject {
 
 @MainActor
 public protocol PasteboardWriting: AnyObject {
-    func writeImage(pngData: Data, cgImage: CGImage, playSound: Bool)
-    func writeString(_ text: String)
-    /// Writes existing file URLs to the pasteboard. Returns the count of files written; 0 leaves the pasteboard unchanged.
+    @discardableResult func writeImage(pngData: Data, cgImage: CGImage, playSound: Bool) -> Bool
+    @discardableResult func writeString(_ text: String) -> Bool
+    /// Returns the number of existing files successfully written to the pasteboard.
     func writeFileURLs(_ urls: [URL]) -> Int
 }
 
 @MainActor
 public protocol LaunchAtLoginManaging: AnyObject {
-    func setLaunchAtLogin(_ enabled: Bool)
+    func setLaunchAtLogin(_ enabled: Bool) throws
 }
 
 // MARK: - Live Production Implementations

@@ -55,7 +55,7 @@
 "hotkey.decrease_effect_size" = "缩小光标 / 镜头尺寸";
 "hotkey.increase_effect_size" = "放大光标 / 镜头尺寸";
 "hotkey.capture_full_screen" = "全屏截图到剪贴板";
-"hotkey.capture_region" = "框选区域截图（原位悬浮）";
+"hotkey.capture_region" = "框选截图";
 "hotkey.record_region" = "框选区域录屏";
 "hotkey.restore_closed_pin" = "恢复刚关闭的悬浮截图";
 
@@ -70,20 +70,22 @@
 "menubar.stop_annotate" = "结束屏幕标注";
 "menubar.start_annotate" = "开始屏幕标注";
 "menubar.clean_annotate" = "纯净标注（隐藏控制条）";
+"menubar.show_toolbar" = "显示标注工具条";
 "menubar.whiteboard" = "白板模式";
 "menubar.cursor_highlight" = "鼠标高亮光环";
+"menubar.laser" = "激光笔尾迹";
 "menubar.spotlight" = "聚光灯模式";
 "menubar.zoom" = "屏幕放大镜";
 "menubar.pass_through" = "交互穿透模式";
 "menubar.auto_erase" = "笔迹自动擦除";
 "menubar.clear_annotations" = "清空当前标注";
 "menubar.capture_full_screen" = "全屏截图到剪贴板";
-"menubar.capture_region" = "框选区域截图（原位悬浮 + 复制）";
+"menubar.capture_region" = "框选截图";
 "menubar.record_region" = "区域录屏";
 "menubar.stop_recording" = "停止录制并保存";
 "menubar.close_all_pins" = "关闭全部悬浮截图（%d）";
 "menubar.restore_closed_pin" = "恢复刚关闭的悬浮截图";
-"menubar.save_screenshot" = "保存当前标注截图到文件…";
+"menubar.save_screenshot" = "保存全屏截图到文件夹";
 "menubar.shortcuts_guide" = "使用指南与快捷键速查";
 "menubar.language" = "语言 / Language";
 "menubar.preferences" = "偏好设置…";
@@ -100,11 +102,14 @@
 "banner.full_screenshot_copied_and_saved" = "已复制全屏截图到剪贴板（%d×%d）并已保存 PNG";
 "banner.full_screenshot_failed" = "全屏截图失败：%@";
 "banner.region_capture_unavailable" = "无法获取屏幕画面";
+"banner.region_during_recording" = "请先结束录屏，再框选截图。";
 "banner.region_capture_failed" = "区域截图失败：%@";
 "banner.region_copied" = "已复制区域截图到剪贴板（%d×%d）";
 "banner.region_copied_and_saved" = "已复制区域截图到剪贴板（%d×%d）并已保存 PNG";
-"banner.region_pinned" = "已原位悬浮并复制到剪贴板（%d×%d · 拖拽移动 / 双击关闭）";
-"banner.region_pinned_and_saved" = "已原位悬浮并复制到剪贴板（%d×%d · 拖拽移动 / 双击关闭）并已保存 PNG";
+"banner.region_pinned" = "已原位悬浮并复制到剪贴板（%d×%d · 拖拽移动 / 双击重新标注）";
+"banner.copy_failed" = "未能复制到剪贴板，请重试。";
+"banner.saved_copy_failed" = "PNG 已保存，但未能复制到剪贴板。";
+"banner.region_pinned_and_saved" = "已原位悬浮并复制到剪贴板（%d×%d · 拖拽移动 / 双击重新标注）并已保存 PNG";
 "banner.clothesline_hung" = "已挂到晾衣架（%d×%d）";
 "banner.clothesline_hung_video" = "录屏已挂到晾衣架（%d×%d）";
 "banner.clothesline_hang_failed" = "挂起失败：%@";
@@ -116,6 +121,7 @@
 "banner.clothesline_copy_all" = "已复制 %d 张截图到剪贴板";
 "banner.region_pin_failed" = "区域贴图失败：%@";
 "banner.png_saved_and_copied" = "已保存 PNG 并复制到剪贴板（%d×%d）";
+"banner.png_saved" = "PNG 已保存到 %@";
 "banner.png_save_failed" = "保存 PNG 失败：%@";
 "banner.ocr_invalid_region" = "OCR 失败：选区无效";
 "banner.ocr_recognizing" = "正在离线识别选区内文字…";
@@ -124,6 +130,8 @@
 "banner.restored_pin" = "已恢复刚关闭的悬浮截图";
 "banner.no_closed_pins" = "暂无可恢复的已关闭悬浮截图";
 "banner.shortcuts_reset" = "已恢复默认快捷键";
+"banner.login_item_failed" = "未能更改登录启动设置。%@";
+"banner.relaunch_failed" = "未能重新启动 ScreenMark。%@";
 
 /* Errors */
 "error.screenshot.permission_required" = "录屏权限未生效：请在「偏好设置 → 通用」点「重置并重新授权」，勾选后重启 ScreenMark";
@@ -175,6 +183,8 @@
 "region.bar.pin" = "原位悬浮贴图并复制";
 "region.bar.hang" = "挂起";
 "region.bar.ocr" = "识别选区内中英文文字并自动复制";
+"region.bar.barcode" = "识别二维码或条码并复制内容";
+"region.bar.beautify" = "美化并复制截图";
 "region.bar.cancel" = "取消截图（Esc）";
 "region.bar.save" = "保存为 PNG 文件";
 "region.bar.confirm" = "完成并复制到剪贴板（Enter / 双击选区）";
@@ -211,11 +221,12 @@
 "banner.pins_shown" = "已显示全部 Pin";
 "banner.beautify_copied" = "美化后的 PNG 已复制到剪贴板";
 "banner.beautify_failed" = "快速美化导出失败";
-"banner.barcode_detected" = "条码：%@ — 已复制到剪贴板";
+"banner.barcode_detected" = "已将识别到的条码内容复制到剪贴板";
 "banner.barcode_none" = "该区域内未识别到条码";
 "toolbar.whiteboard_page" = "第 %d / %d 页";
 "toolbar.whiteboard_previous" = "上一页";
 "toolbar.whiteboard_next" = "下一页";
+"toolbar.whiteboard_insert" = "在当前页后插入空白页";
 "pin.menu.save_png" = "保存为 PNG 文件…（⌘S）";
 "pin.menu.reset_scale" = "还原 100% 原始尺寸（⌘0）";
 "pin.menu.opacity_100" = "不透明度：100%";
@@ -239,11 +250,11 @@
 "shortcuts.workflow.step1.keys" = "⌃A";
 "shortcuts.workflow.step1.desc" = "用 V 选择并移动标注。按 Esc 依次关闭速查面板、放大镜、聚光灯和鼠标高亮，再按可切换穿透与绘制。";
 "shortcuts.workflow.step2.title" = "2. 框选截图";
-"shortcuts.workflow.step2.keys" = "X / ⌘S / ⌃⇧X";
+"shortcuts.workflow.step2.keys" = "X / ⌘S / %@";
 "shortcuts.workflow.step2.desc" = "拖拽拉框后可继续拖边角精调选区，底部工具条支持画框/箭头/马赛克/文字、OCR 识字、保存 PNG、📌 原位贴图，点 ✓ 或回车/双击直接复制到剪贴板。";
 "shortcuts.workflow.step3.title" = "3. 原位悬浮";
 "shortcuts.workflow.step3.keys" = "点击工具条 📌";
-"shortcuts.workflow.step3.desc" = "拖动贴图可摆放位置，滚轮缩放，双击重新标注。按 Esc 关闭当前贴图，按 ⌃⇧R 恢复。";
+"shortcuts.workflow.step3.desc" = "拖动贴图可摆放位置，滚轮缩放，双击重新标注。按 Esc 关闭当前贴图，按 %@ 恢复。";
 "shortcuts.workflow.step4.title" = "4. 整理贴图";
 "shortcuts.workflow.step4.keys" = "右键 · 拖动";
 "shortcuts.workflow.step4.desc" = "右键贴图选「挂回晾衣架」。左右拖动缩略图排序，拖到其他应用即可复制文件。";
@@ -253,6 +264,7 @@
 "shortcuts.row.select.desc" = "选择并拖拽移动任意文字或线条（相邻线优先后画）";
 "shortcuts.row.draw_tools.desc" = "自由画笔 / 荧光笔 / 直线 / 箭头";
 "shortcuts.row.shape_tools.desc" = "矩形 / 圆形 / 马赛克(Option矩形块) / 文字 / 橡皮擦";
+"shortcuts.row.blur_number" = "高斯模糊 / 序号气泡";
 "shortcuts.row.text_edit.keys" = "点击 / 拖拽文字";
 "shortcuts.row.text_edit.desc" = "单击原地改字 · Shift+Enter 换行 · 方向键微调";
 "shortcuts.row.text_clipboard.desc" = "文字全选 / 剪切 / 复制 / 粘贴（也可用 Ctrl）";
@@ -266,9 +278,11 @@
 "shortcuts.row.marquee_delete.desc" = "精准删除单个或多个标注";
 "shortcuts.row.colors.desc" = "切换常用色 1–5 / 随机渐变色";
 "shortcuts.row.screenshots.keys" = "S / X（⌘S）";
-"shortcuts.row.screenshots.desc" = "全屏复制截图 / 框选截图原位悬浮并复制";
+"shortcuts.row.screenshots.desc" = "全屏复制截图 / 框选截图";
 "shortcuts.row.pass_through.keys" = "Esc · 按住 Fn";
 "shortcuts.row.pass_through.desc" = "一键切换穿透 / 绘制模式（操作底层页面）· 按住 Fn 临时穿透";
+"shortcuts.row.pass_through.caps" = "按 Esc 切换穿透，也可用大写锁定键";
+"shortcuts.row.pass_through.esc" = "切换穿透与绘制模式";
 "shortcuts.row.history.desc" = "撤销 / 重做 / 删除选中或清空画布";
 
 /* Preferences */
@@ -290,16 +304,19 @@
 "prefs.recording.show_cursor" = "录制中显示鼠标指针";
 "prefs.recording.fps" = "录制帧率 (FPS)";
 "prefs.recording.save_directory" = "录屏保存目录（可选）";
+"prefs.recording.directory_hint" = "留空时仅保存在晾衣架。选择目录后，该目录会另存一份原件。";
 "prefs.recording.auto_copy_clipboard" = "录屏结束后自动复制视频到剪贴板";
 
 "prefs.general.section_screenshots" = "标注截图保存";
-"prefs.general.auto_save_screenshots" = "结束标注会话时自动保存 PNG 截图";
+"prefs.general.auto_save_screenshots" = "截图及结束标注时自动保存 PNG";
 "prefs.general.save_directory" = "保存目录";
 "prefs.general.choose_directory" = "选择目录…";
 "prefs.general.section_permissions" = "macOS 系统权限";
 "prefs.general.screen_recording_title" = "录屏与系统录音";
 "prefs.general.screen_recording_desc" = "用于框选截图、全屏截图、框选区域录屏（MP4）与放大镜。版本更新后如已勾选仍提示无权限，请点右侧「重置并重新授权」。";
 "prefs.general.reset_and_reauthorize" = "重置并重新授权";
+"prefs.general.reset_permission_title" = "重置屏幕录制权限？";
+"prefs.general.reset_permission_message" = "此操作会清除 ScreenMark 的屏幕录制授权。需要在系统设置中重新允许，才能继续截图和录屏。";
 "prefs.general.granted" = "已授权";
 "prefs.general.open_system_settings" = "前往系统设置";
 "prefs.general.accessibility_title" = "辅助功能（可选）";
@@ -355,7 +372,7 @@
 "prefs.shortcuts.section_global" = "全局快捷键（点击右侧按钮直接录制）";
 "prefs.shortcuts.conflict_badge" = "已被占用，请点击改键";
 "prefs.shortcuts.duplicate_conflict" = "%@ 已被「%@」占用，请换用其他组合键。";
-"prefs.shortcuts.inline_hint" = "画屏中单键：V 移动 · F/H/L/A/R/C/M/T/E 工具 · S 全屏截图 · X 框选截图 · 1–6 颜色 · W 白板";
+"prefs.shortcuts.inline_hint" = "V 移动 · F/H/L/A/R/C/M/B/N/T/E 工具 · S 全屏截图 · X 框选截图 · 1–6 颜色 · W 白板";
 "prefs.shortcuts.reset_defaults" = "恢复默认快捷键";
 "prefs.shortcuts.press_keys" = "请按下组合键…";
 
@@ -397,14 +414,22 @@
 "recording.hud.pause" = "暂停";
 "recording.hud.resume" = "继续";
 "recording.hud.stop" = "停止并保存";
-"recording.hud.discard" = "取消";
+"recording.hud.discard" = "丢弃…";
+"recording.hud.confirm_discard" = "确认丢弃";
+"recording.hud.keep" = "保留录屏";
+"recording.hud.starting" = "准备中…";
 "recording.hud.move" = "拖动框";
 "recording.banner.saved" = "录屏已保存（%1$dx%2$d，%3$d 秒）";
 "recording.banner.saved_only" = "录屏已保存";
 "recording.banner.saved_and_copied" = "录屏已保存并复制到剪贴板，可直接 ⌘V 粘贴";
 "recording.banner.copied" = "视频已复制到剪贴板，可按 ⌘V 粘贴";
+"recording.banner.copy_failed" = "未能复制视频，请确认文件仍在原位置。";
+"recording.banner.saved_copy_failed" = "录屏已保存，但未能复制到剪贴板。";
+"recording.banner.missing" = "未找到录屏文件。";
+"recording.banner.quit_guard" = "录屏尚未保存，请先停止并保存，再退出 ScreenMark。";
+"recording.banner.move_failed" = "录屏区域移动失败，请检查选区。";
 "recording.banner.failed" = "录屏失败：%@";
-"recording.banner.discarded" = "已取消录屏";
+"recording.banner.discarded" = "录屏已丢弃";
 "recording.completion.title" = "录屏完成";
 "recording.completion.reveal" = "在访达中显示";
 "recording.completion.open" = "打开";

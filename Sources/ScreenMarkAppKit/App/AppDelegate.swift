@@ -35,6 +35,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         false
     }
 
+    public func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        controller?.canTerminate() == false ? .terminateCancel : .terminateNow
+    }
+
     public func applicationWillTerminate(_ notification: Notification) {
         controller?.flushSettingsSave()
     }

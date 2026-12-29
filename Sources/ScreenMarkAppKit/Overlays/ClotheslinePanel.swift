@@ -276,7 +276,9 @@ public final class ClotheslineManager {
   }
 
   @discardableResult
-  public func hangRecordingVideo(_ result: RecordingResult, on screen: NSScreen? = nil) -> URL? {
+  public func hangRecordingVideo(
+    _ result: RecordingResult, on screen: NSScreen? = nil, preservingOriginal: Bool = false
+  ) -> URL? {
     isManuallyHidden = false
     if let screen {
       anchor(to: screen)
@@ -286,7 +288,8 @@ public final class ClotheslineManager {
         from: result.fileURL,
         pixelWidth: result.pixelWidth,
         pixelHeight: result.pixelHeight,
-        durationSeconds: result.duration
+        durationSeconds: result.duration,
+        preservingOriginal: preservingOriginal
       )
       viewModel.showsEmptyLine = false
       syncItemsToViewModel()
@@ -337,6 +340,8 @@ public final class ClotheslineManager {
     if count > 0 {
       showBanner(L10n.format("banner.clothesline_copy_all", count))
       viewModel.acknowledgeCopyAll()
+    } else if !urls.isEmpty {
+      showBanner(L10n.string("banner.copy_failed"))
     }
     return count
   }
@@ -386,11 +391,14 @@ public final class ClotheslineManager {
   public func collectAll() -> Int {
     hideHoverPreview()
     let count: Int
+    let previousCount = store.items.count
     do {
       count = try store.collectAll()
     } catch {
+      syncItemsToViewModel()
+      updatePanelVisibility()
       showBanner(L10n.format("banner.clothesline_collect_failed", error.localizedDescription))
-      return 0
+      return previousCount - store.items.count
     }
     withAnimation(.spring(response: 0.42, dampingFraction: 0.82)) {
       syncItemsToViewModel()
@@ -461,21 +469,16 @@ public final class ClotheslineManager {
   }
 
   private func copyItem(_ item: ClotheslineItem) {
-    guard FileManager.default.fileExists(atPath: item.fileURL.path) else { return }
-    if item.mediaKind == .video {
-      _ = pasteboard.writeFileURLs([item.fileURL])
-      showBanner(L10n.string("banner.clothesline_copied"))
-      return
+    let copied: Bool
+    if item.mediaKind == .image,
+       let data = try? Data(contentsOf: item.fileURL),
+       let source = CGImageSourceCreateWithData(data as CFData, nil),
+       let cg = CGImageSourceCreateImageAtIndex(source, 0, nil) {
+      copied = pasteboard.writeImage(pngData: data, cgImage: cg, playSound: false)
+    } else {
+      copied = pasteboard.writeFileURLs([item.fileURL]) > 0
     }
-    guard let data = try? Data(contentsOf: item.fileURL),
-          let source = CGImageSourceCreateWithData(data as CFData, nil),
-          let cg = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
-      _ = pasteboard.writeFileURLs([item.fileURL])
-      showBanner(L10n.string("banner.clothesline_copied"))
-      return
-    }
-    pasteboard.writeImage(pngData: data, cgImage: cg, playSound: false)
-    showBanner(L10n.string("banner.clothesline_copied"))
+    showBanner(L10n.string(copied ? "banner.clothesline_copied" : "banner.copy_failed"))
   }
 
   private func syncItemsToViewModel() {

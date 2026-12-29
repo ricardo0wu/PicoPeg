@@ -78,6 +78,42 @@ final class RegionToolbarModel: ObservableObject {
         self.useRandomGradient = settings.useRandomGradient
     }
 
+    func handleShortcut(
+        _ event: NSEvent,
+        selectTool: (DrawingTool) -> Void,
+        styleChanged: (Bool, Bool) -> Void
+    ) -> Bool {
+        guard event.modifierFlags.intersection([.command, .control, .option]).isEmpty,
+              let key = event.charactersIgnoringModifiers?.lowercased(), !key.isEmpty else { return false }
+        if let tool = Self.regionTools.first(where: { $0.shortcutHint.lowercased() == key }) {
+            if !event.isARepeat { selectTool(tool) }
+            return true
+        }
+        switch key {
+        case "1", "2", "3", "4", "5":
+            guard let number = Int(key), colors.indices.contains(number - 1) else { return false }
+            useRandomGradient = false
+            selectedColorIndex = number - 1
+            styleChanged(false, true)
+        case "6":
+            if !event.isARepeat {
+                useRandomGradient.toggle()
+                styleChanged(false, true)
+            }
+        case "[", "]":
+            let delta = key == "[" ? -1 : 1
+            if activeTool == .mosaic {
+                mosaicPixelTier = min(2, max(0, mosaicPixelTier + delta))
+            } else {
+                strokeSizeTier = min(2, max(0, strokeSizeTier + delta))
+            }
+            styleChanged(true, false)
+        default:
+            return false
+        }
+        return true
+    }
+
     func nextStrokeStyle() -> StrokeColorStyle {
         if useRandomGradient {
             let palette = GradientPalette.random(excluding: lastGradient)
@@ -100,6 +136,7 @@ final class RegionToolbarModel: ObservableObject {
 
 struct RegionCaptureToolbarView: View {
     @ObservedObject var model: RegionToolbarModel
+    let compactLayout: Bool
     let onSelectTool: (DrawingTool) -> Void
     let onStyleChanged: (_ updateSize: Bool, _ updateColor: Bool) -> Void
     let onUndo: () -> Void
@@ -107,6 +144,8 @@ struct RegionCaptureToolbarView: View {
     let onPin: () -> Void
     let onHang: () -> Void
     let onOCR: () -> Void
+    let onBarcode: () -> Void
+    let onBeautify: () -> Void
     let onCancel: () -> Void
     let onSave: () -> Void
     let onConfirm: () -> Void
@@ -114,113 +153,18 @@ struct RegionCaptureToolbarView: View {
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 6) {
-            HStack(spacing: 3) {
-                ForEach(RegionToolbarModel.regionTools) { tool in
-                    RegionBarIconButton(
-                        systemName: tool.sfSymbolName,
-                        helpText: L10n.format("toolbar.tool_tooltip", tool.displayName, tool.shortcutHint),
-                        isSelected: model.activeTool == tool,
-                        tint: model.activeTool == tool ? Color(hex: 0x38B6FF) : .white
-                    ) {
-                        onSelectTool(tool)
+            Group {
+                if compactLayout {
+                    VStack(spacing: 3) {
+                        HStack(spacing: 3) { drawingTools }
+                        HStack(spacing: 3) { actions }
                     }
-                }
-
-                Divider()
-                    .frame(height: 18)
-                    .overlay(Color.white.opacity(0.22))
-                    .padding(.horizontal, 2)
-
-                RegionBarIconButton(
-                    systemName: "arrow.uturn.backward",
-                    helpText: L10n.string("region.bar.undo"),
-                    isSelected: false,
-                    disabled: !model.canUndo,
-                    tint: .white
-                ) {
-                    onUndo()
-                }
-
-                RegionBarIconButton(
-                    systemName: "arrow.uturn.forward",
-                    helpText: L10n.string("toolbar.redo_tooltip"),
-                    isSelected: false,
-                    disabled: !model.canRedo,
-                    tint: .white
-                ) {
-                    onRedo()
-                }
-
-                RegionBarIconButton(
-                    systemName: "pin",
-                    helpText: L10n.string("region.bar.pin"),
-                    isSelected: false,
-                    tint: .white
-                ) {
-                    onPin()
-                }
-
-                RegionBarIconButton(
-                    systemName: "hanger",
-                    helpText: L10n.string("region.bar.hang"),
-                    isSelected: false,
-                    tint: Color(hex: 0xC4A574)
-                ) {
-                    onHang()
-                }
-                .accessibilityLabel(L10n.string("region.bar.hang"))
-
-                RegionBarIconButton(
-                    systemName: "record.circle",
-                    helpText: L10n.string("region.bar.record"),
-                    isSelected: false,
-                    tint: Color.red.opacity(0.95)
-                ) {
-                    onRecord()
-                }
-
-                Button(action: onOCR) {
-                    Text("OCR")
-                        .font(.system(size: 10.5, weight: .bold, design: .rounded))
-                        .foregroundStyle(Color(white: 0.10))
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 3.5)
-                        .background(Color.white.opacity(0.94), in: RoundedRectangle(cornerRadius: 4.5, style: .continuous))
-                }
-                .buttonStyle(.plain)
-                .help(L10n.string("region.bar.ocr"))
-                .padding(.horizontal, 2)
-
-                Divider()
-                    .frame(height: 18)
-                    .overlay(Color.white.opacity(0.22))
-                    .padding(.horizontal, 2)
-
-                RegionBarIconButton(
-                    systemName: "xmark",
-                    helpText: L10n.string("region.bar.cancel"),
-                    isSelected: false,
-                    tint: Color.white.opacity(0.88)
-                ) {
-                    onCancel()
-                }
-
-                RegionBarIconButton(
-                    systemName: "arrow.down.to.line",
-                    helpText: L10n.string("region.bar.save"),
-                    isSelected: false,
-                    tint: .white
-                ) {
-                    onSave()
-                }
-
-                RegionBarIconButton(
-                    systemName: "checkmark",
-                    helpText: L10n.string("region.bar.confirm"),
-                    isSelected: false,
-                    tint: Color(hex: 0x4CD964)
-                ) {
-                    onConfirm()
+                } else {
+                    HStack(spacing: 3) {
+                        drawingTools
+                        Divider().frame(height: 18).overlay(Color.white.opacity(0.22)).padding(.horizontal, 2)
+                        actions
+                    }
                 }
             }
             .padding(.horizontal, 10)
@@ -336,6 +280,129 @@ struct RegionCaptureToolbarView: View {
         .fixedSize()
     }
 
+    @ViewBuilder private var drawingTools: some View {
+        ForEach(RegionToolbarModel.regionTools) { tool in
+            RegionBarIconButton(
+                systemName: tool.sfSymbolName,
+                helpText: L10n.format("toolbar.tool_tooltip", tool.displayName, tool.shortcutHint),
+                isSelected: model.activeTool == tool,
+                tint: model.activeTool == tool ? Color(hex: 0x38B6FF) : .white
+            ) {
+                onSelectTool(tool)
+            }
+        }
+    }
+
+    @ViewBuilder private var actions: some View {
+        RegionBarIconButton(
+            systemName: "arrow.uturn.backward",
+            helpText: L10n.string("region.bar.undo"),
+            isSelected: false,
+            disabled: !model.canUndo,
+            tint: .white
+        ) {
+            onUndo()
+        }
+
+        RegionBarIconButton(
+            systemName: "arrow.uturn.forward",
+            helpText: L10n.string("toolbar.redo_tooltip"),
+            isSelected: false,
+            disabled: !model.canRedo,
+            tint: .white
+        ) {
+            onRedo()
+        }
+
+        RegionBarIconButton(
+            systemName: "pin",
+            helpText: L10n.string("region.bar.pin"),
+            isSelected: false,
+            tint: .white
+        ) {
+            onPin()
+        }
+
+        RegionBarIconButton(
+            systemName: "hanger",
+            helpText: L10n.string("region.bar.hang"),
+            isSelected: false,
+            tint: Color(hex: 0xC4A574)
+        ) {
+            onHang()
+        }
+        .accessibilityLabel(L10n.string("region.bar.hang"))
+
+        RegionBarIconButton(
+            systemName: "record.circle",
+            helpText: L10n.string("region.bar.record"),
+            isSelected: false,
+            tint: Color.red.opacity(0.95)
+        ) {
+            onRecord()
+        }
+
+        RegionBarIconButton(
+            systemName: "wand.and.stars",
+            helpText: L10n.string("region.bar.beautify"),
+            isSelected: false,
+            tint: .white,
+            action: onBeautify
+        )
+
+        RegionBarIconButton(
+            systemName: "qrcode.viewfinder",
+            helpText: L10n.string("region.bar.barcode"),
+            isSelected: false,
+            tint: .white,
+            action: onBarcode
+        )
+
+        Button(action: onOCR) {
+            Text("OCR")
+                .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                .foregroundStyle(Color(white: 0.10))
+                .padding(.horizontal, 6)
+                .padding(.vertical, 3.5)
+                .background(Color.white.opacity(0.94), in: RoundedRectangle(cornerRadius: 4.5, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .help(L10n.string("region.bar.ocr"))
+        .padding(.horizontal, 2)
+
+        Divider()
+            .frame(height: 18)
+            .overlay(Color.white.opacity(0.22))
+            .padding(.horizontal, 2)
+
+        RegionBarIconButton(
+            systemName: "xmark",
+            helpText: L10n.string("region.bar.cancel"),
+            isSelected: false,
+            tint: Color.white.opacity(0.88)
+        ) {
+            onCancel()
+        }
+
+        RegionBarIconButton(
+            systemName: "arrow.down.to.line",
+            helpText: L10n.string("region.bar.save"),
+            isSelected: false,
+            tint: .white
+        ) {
+            onSave()
+        }
+
+        RegionBarIconButton(
+            systemName: "checkmark",
+            helpText: L10n.string("region.bar.confirm"),
+            isSelected: false,
+            tint: Color(hex: 0x4CD964)
+        ) {
+            onConfirm()
+        }
+    }
+
     private func subPill(_ title: String, active: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
@@ -379,6 +446,7 @@ private struct RegionBarIconButton: View {
         .buttonStyle(.plain)
         .disabled(disabled)
         .help(helpText)
+        .accessibilityLabel(helpText)
         .onHover { isHovered = $0 }
     }
 }

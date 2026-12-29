@@ -40,9 +40,9 @@ public final class MouseTrackerService {
         isKeystrokeMonitoringEnabled = enabled
         if enabled {
             localKeystrokeMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown]) { [weak self] event in
-                guard let self else { return event }
-                if event.isARepeat { return event }
-                let label = Self.displayLabel(for: event)
+                guard let self, let label = Self.displayLabel(
+                    for: event, responder: (event.window ?? NSApp.keyWindow)?.firstResponder
+                ) else { return event }
                 Task { @MainActor in
                     self.onKeystroke?(label)
                 }
@@ -54,7 +54,11 @@ public final class MouseTrackerService {
         }
     }
 
-    private static func displayLabel(for event: NSEvent) -> String {
+    static func displayLabel(for event: NSEvent, responder: NSResponder?) -> String? {
+        // Field editors also handle secure text and IME composition. Exclude them
+        // before reading characters so typed content never reaches the HUD.
+        guard !event.isARepeat, let responder, !(responder is NSTextInputClient),
+              !(responder is NSTextField), !(responder is NSText) else { return nil }
         var prefix = ""
         let flags = event.modifierFlags.intersection([.command, .option, .shift, .control])
         if flags.contains(.control) { prefix += "⌃" }

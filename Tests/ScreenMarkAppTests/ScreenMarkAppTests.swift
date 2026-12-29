@@ -51,6 +51,8 @@ private final class MockScreenCapture: ScreenCapturing {
     var shouldFailCompose = false
     var composeError: Error = NSError(domain: "MockCapture", code: 13, userInfo: [NSLocalizedDescriptionKey: "Disk full"])
     var composeCallCount = 0
+    var fullScreenCopyRequests: [Bool] = []
+    var fullScreenSaveRequests: [Bool] = []
     var lastExplicitSaveURL: URL?
     var onCapture: ((AnnotationDocument, Bool) -> Void)?
 
@@ -65,6 +67,8 @@ private final class MockScreenCapture: ScreenCapturing {
         saveToDisk: Bool,
         completion: (@MainActor (Result<ScreenshotResult, Error>) -> Void)?
     ) {
+        fullScreenCopyRequests.append(copyToClipboard)
+        fullScreenSaveRequests.append(saveToDisk)
         onCapture?(document, isWhiteboard)
         if shouldFailCompose {
             completion?(.failure(composeError))
@@ -126,6 +130,12 @@ private final class MockScreenCapture: ScreenCapturing {
 
 @MainActor
 private final class MockScreenRecordingService: ScreenRecordingServicing {
+    let scratchDirectory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+
+    deinit { try? FileManager.default.removeItem(at: scratchDirectory) }
+
+    var beforeStart: (() async -> Void)?
+    var beforeStop: (() async -> Void)?
     var isRecording = false
     var isPaused = false
     var startCount = 0
@@ -149,6 +159,7 @@ private final class MockScreenRecordingService: ScreenRecordingServicing {
         outputURL: URL
     ) async throws {
         startCount += 1
+        await beforeStart?()
         if microphoneDeniedOnStart && audioConfig.captureMicrophone {
             throw RecordingServiceError.microphonePermissionDenied
         }
@@ -176,6 +187,7 @@ private final class MockScreenRecordingService: ScreenRecordingServicing {
 
     func stop() async throws -> RecordingResult {
         stopCount += 1
+        await beforeStop?()
         isRecording = false
         if failStopWithNoFrames { throw RecordingServiceError.noFramesCaptured }
         if let failStop { throw failStop }
@@ -212,6 +224,7 @@ private final class MockPermissions: PermissionChecking, LaunchAtLoginManaging {
     var hasAccessibilityPermission: Bool = true
     var requestScreenRecordingCount = 0
     var launchAtLoginCalls: [Bool] = []
+    var rejectLoginChange = false
 
     @discardableResult
     func requestScreenRecordingPermission() -> Bool {
@@ -223,26 +236,31 @@ private final class MockPermissions: PermissionChecking, LaunchAtLoginManaging {
         hasScreenRecordingPermission
     }
 
-    func setLaunchAtLogin(_ enabled: Bool) {
+    func setLaunchAtLogin(_ enabled: Bool) throws {
         launchAtLoginCalls.append(enabled)
+        if rejectLoginChange { throw CocoaError(.fileWriteNoPermission) }
     }
 }
 
 @MainActor
 private final class MockPasteboard: PasteboardWriting {
+    var rejectFileWrites = false
     var writtenStrings: [String] = []
     var writtenPNGCount = 0
     var lastWrittenFileURLs: [URL] = []
 
-    func writeImage(pngData: Data, cgImage: CGImage, playSound: Bool) {
+    func writeImage(pngData: Data, cgImage: CGImage, playSound: Bool) -> Bool {
         writtenPNGCount += 1
+        return true
     }
 
-    func writeString(_ text: String) {
+    func writeString(_ text: String) -> Bool {
         writtenStrings.append(text)
+        return true
     }
 
     func writeFileURLs(_ urls: [URL]) -> Int {
+        if rejectFileWrites { return 0 }
         let existing = urls.filter { FileManager.default.fileExists(atPath: $0.path) }
         lastWrittenFileURLs = existing
         return existing.count
@@ -641,6 +659,8 @@ struct ScreenMarkAppTests {
         var iterator = documents.makeAsyncIterator()
         let snapshot = await iterator.next()
         #expect(snapshot?.items == [item])
+        #expect(capture.fullScreenCopyRequests == [false])
+        #expect(capture.fullScreenSaveRequests == [true])
         #expect(!controller.state.isTransientlyHiddenForFullCapture)
     }
 
@@ -726,6 +746,274 @@ struct ScreenMarkAppTests {
 
     // MARK: - Region recording workflow
 
+    @Test("Switching to clean annotation preserves the session and its marks")
+    func uxCleanAnnotation() {
+        let (controller, keys, _, _, defaults, name) = makeIsolatedController()
+        defer { defaults.removePersistentDomain(forName: name) }
+        controller.settings.clearAnnotationsOnExit = true
+        controller.toggleAnnotation(showControls: true)
+        controller.commitAnnotation(AnnotationItem(geometry: .line(start: .init(x: 0, y: 0), end: .init(x: 12, y: 10)), style: .solid(.presentifyRed), lineWidth: 2))
+        keys.onAction?(.toggleAnnotateWithoutControls)
+        #expect(controller.state.isAnnotating)
+        #expect(!controller.state.showFloatingToolbar)
+        #expect(controller.state.activeDocument.items.count == 1)
+        keys.onAction?(.toggleAnnotateWithoutControls)
+        #expect(controller.state.overlayVisibility.showFloatingToolbar)
+        #expect(controller.state.activeDocument.items.count == 1)
+    }
+
+    @Test("Turning on the highlighter does not turn auto-erase into a laser pointer")
+    func uxIndependentPointerEffects() {
+        let (controller, _, _, _, defaults, name) = makeIsolatedController()
+        defer { defaults.removePersistentDomain(forName: name) }
+        controller.settings.autoEraseEnabled = true
+        controller.toggleCursorHighlight()
+        #expect(controller.state.isCursorHighlightActive)
+        #expect(!controller.state.isLaserPointerActive)
+    }
+
+    @Test("A rejected login-item change restores the previous setting without a second system call")
+    func uxRejectedLaunchAtLogin() {
+        let (controller, _, _, permissions, defaults, name) = makeIsolatedController()
+        defer { defaults.removePersistentDomain(forName: name) }
+        permissions.rejectLoginChange = true
+        controller.settings.launchAtLogin = true
+        #expect(permissions.launchAtLoginCalls == [true])
+        #expect(!controller.settings.launchAtLogin)
+        controller.flushSettingsSave()
+        #expect(!AppSettings.load(from: defaults).launchAtLogin)
+        #expect(controller.statusBannerMessage != nil)
+    }
+
+    @Test("A retained settings window cancels shortcut capture when closed or deactivated")
+    func uxShortcutCaptureClose() {
+        _ = NSApplication.shared
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 300, height: 120),
+                              styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        let input = ShortcutKeyCaptureRepresentable.KeyCaptureNSView()
+        var cancellations = 0
+        input.onCancel = { cancellations += 1 }
+        window.contentView = input
+        input.isRecordingActive = true
+        window.makeFirstResponder(input)
+        NotificationCenter.default.post(name: NSWindow.didResignKeyNotification, object: window)
+        #expect(!input.isRecordingActive)
+        #expect(cancellations == 1)
+        input.isRecordingActive = true
+        window.makeFirstResponder(input)
+        window.close()
+        #expect(!input.isRecordingActive)
+        #expect(cancellations == 2)
+        #expect(window.firstResponder !== input)
+    }
+
+    @Test("Recording and screenshot selection do not steal each other's current selection")
+    func uxMutuallyExclusiveSelections() {
+        let (controller, _, _, _, defaults, name) = makeIsolatedController()
+        defer { defaults.removePersistentDomain(forName: name) }
+        _ = controller.state.beginRegionRecordingSelection()
+        controller.beginRegionScreenshotToClipboard()
+        #expect(controller.state.isRegionRecordingSelectionActive)
+        #expect(controller.statusBannerMessage == L10n.string("banner.region_during_recording"))
+        _ = controller.state.cancelRegionRecording()
+        _ = controller.state.beginRegionCapture()
+        controller.beginRegionRecording()
+        #expect(controller.state.isRegionCaptureActive)
+        _ = controller.state.cancelRegionCapture()
+    }
+
+    @Test("Save PNG leaves the clipboard untouched while explicit full-screen copy still works")
+    func uxSaveAndCopyAreSeparate() async throws {
+        let (controller, _, capture, _, defaults, name) = makeIsolatedController()
+        defer { defaults.removePersistentDomain(forName: name) }
+        _ = try #require(NSScreen.screens.first)
+        controller.settings.autoSaveSessionScreenshots = false
+        controller.saveScreenshot()
+        let deadline = Date().addingTimeInterval(2)
+        while capture.fullScreenCopyRequests.isEmpty && Date() < deadline { await Task.yield() }
+        controller.captureFullScreenToClipboard()
+        while capture.fullScreenCopyRequests.count < 2 && Date() < deadline { await Task.yield() }
+        #expect(capture.fullScreenSaveRequests == [true, false])
+        #expect(capture.fullScreenCopyRequests == [false, true])
+    }
+
+    @Test("Shortcut guide follows reassigned keys, including pass-through choices")
+    func uxGuideUsesSettings() {
+        let (controller, _, _, _, defaults, name) = makeIsolatedController()
+        defer { defaults.removePersistentDomain(forName: name) }
+        let guide = ShortcutsCheatsheetView(controller: controller)
+        controller.settings.shortcuts[.toggleAnnotate] = KeyCombo(keyCode: 35, modifiers: [.command, .option])
+        controller.settings.shortcuts[.captureRegion] = KeyCombo(keyCode: 23, modifiers: [.command, .shift])
+        controller.settings.shortcuts[.restoreClosedPin] = KeyCombo(keyCode: 15, modifiers: [.command, .shift])
+        #expect(guide.workflowSteps[0].1 == "⌥⌘P")
+        #expect(guide.workflowSteps[1].1.contains("⇧⌘5"))
+        #expect(guide.workflowSteps[2].2.contains("⇧⌘R"))
+        controller.settings.passThroughModifier = .disabled
+        #expect(guide.passThroughRow.0 == "Esc")
+        controller.settings.passThroughModifier = .capsLock
+        #expect(guide.passThroughRow.0.contains("⇪"))
+    }
+
+    @Test("Quit protects the active recording until it is saved or discarded")
+    func uxRecordingProtectsQuit() {
+        let (controller, _, _, _, defaults, name) = makeIsolatedController()
+        defer { defaults.removePersistentDomain(forName: name) }
+        #expect(controller.canTerminate())
+        _ = controller.state.beginRegionRecordingSelection()
+        #expect(controller.canTerminate())
+        _ = controller.state.beginRegionRecording()
+        #expect(!controller.canTerminate())
+        #expect(controller.statusBannerMessage == L10n.string("recording.banner.quit_guard"))
+        _ = controller.state.finishRegionRecording()
+        #expect(controller.canTerminate())
+    }
+
+    @Test("A chosen recording folder keeps an independent original after the clothesline changes")
+    func uxExplicitRecordingDirectory() async throws {
+        let recording = MockScreenRecordingService()
+        let board = MockPasteboard()
+        let folder = recording.scratchDirectory
+        let shelf = folder.appendingPathComponent("shelf")
+        let manager = ClotheslineManager(store: ClotheslineStore(stagingDirectory: shelf), pasteboard: board, createPanel: false)
+        var settings = AppSettings(recordingDirectoryPath: folder.path)
+        var state = PresentationCoordinatorState()
+        var banners: [String] = []
+        var shelfItem: URL?
+        let coordinator = RecordingWorkflowCoordinator(
+            recordingService: recording, permissions: MockPermissions(), pasteboard: board, getState: { state },
+            mutateState: { $0(&state) }, getSettings: { settings }, excludedWindowNumbersProvider: { [] },
+            capturePreviousAppFocus: {}, restorePreviousAppFocus: {}, showBanner: { banners.append($0) },
+            hangRecordingVideo: { result, preserving in
+                shelfItem = manager.hangRecordingVideo(result, preservingOriginal: preserving)
+                return shelfItem
+            }
+        )
+        defer { RecordingCompletionPanel.dismissForTesting() }
+        let screen = try #require(NSScreen.main ?? NSScreen.screens.first)
+        coordinator.beginRecordingHandoff(screen: screen, rect: Rect2D(x: 10, y: 10, width: 190, height: 120))
+        recording.beforeStop = { settings.recordingDirectoryPath = nil }
+        await coordinator.stopAndSave()
+        let original = try #require(recording.lastOutputURL)
+        let copy = try #require(shelfItem)
+        #expect(original != copy)
+        #expect(original.deletingLastPathComponent().standardizedFileURL == folder.standardizedFileURL)
+        #expect(board.lastWrittenFileURLs == [original])
+        #expect(banners.last == L10n.string("recording.banner.saved_and_copied"))
+        try FileManager.default.removeItem(at: copy)
+        #expect(FileManager.default.fileExists(atPath: original.path))
+        settings.recordingDirectoryPath = "   "
+        #expect(settings.customRecordingDirectoryPath == nil)
+        #expect(settings.effectiveRecordingDirectoryPath == settings.screenshotDirectoryPath)
+    }
+
+    @Test("A failed automatic copy reports partial success and a missing MP4 cannot be copied")
+    func uxAutomaticRecordingCopyFailure() async throws {
+        let recording = MockScreenRecordingService()
+        let board = MockPasteboard()
+        board.rejectFileWrites = true
+        var state = PresentationCoordinatorState()
+        var banners: [String] = []
+        let coordinator = RecordingWorkflowCoordinator(
+            recordingService: recording, permissions: MockPermissions(), pasteboard: board, getState: { state },
+            mutateState: { $0(&state) }, getSettings: { AppSettings(recordingDirectoryPath: recording.scratchDirectory.path) },
+            excludedWindowNumbersProvider: { [] }, capturePreviousAppFocus: {}, restorePreviousAppFocus: {},
+            showBanner: { banners.append($0) }
+        )
+        defer { RecordingCompletionPanel.dismissForTesting() }
+        let screen = try #require(NSScreen.main ?? NSScreen.screens.first)
+        coordinator.beginRecordingHandoff(screen: screen, rect: Rect2D(x: 10, y: 10, width: 190, height: 120))
+        await coordinator.stopAndSave()
+        #expect(banners.last == L10n.string("recording.banner.saved_copy_failed"))
+        let file = try #require(recording.lastOutputURL)
+        try FileManager.default.removeItem(at: file)
+        board.rejectFileWrites = false
+        coordinator.copyRecordingFileToPasteboard(file)
+        #expect(banners.last == L10n.string("recording.banner.copy_failed"))
+        #expect(board.lastWrittenFileURLs.isEmpty)
+    }
+
+    @Test("When startup fails, a queued stop is a no-op and the user can retry")
+    func uxRecordingStartupFailure() async throws {
+        let recording = MockScreenRecordingService()
+        recording.failStart = RecordingServiceError.noDisplay
+        var state = PresentationCoordinatorState()
+        let coordinator = RecordingWorkflowCoordinator(
+            recordingService: recording, permissions: MockPermissions(), pasteboard: MockPasteboard(), getState: { state },
+            mutateState: { $0(&state) }, getSettings: { AppSettings(recordingDirectoryPath: recording.scratchDirectory.path) },
+            excludedWindowNumbersProvider: { [] }, capturePreviousAppFocus: {}, restorePreviousAppFocus: {}, showBanner: { _ in }
+        )
+        let screen = try #require(NSScreen.main ?? NSScreen.screens.first)
+        let rect = Rect2D(x: 10, y: 10, width: 190, height: 120)
+        coordinator.beginRecordingHandoff(screen: screen, rect: rect)
+        await coordinator.stopAndSave()
+        #expect(!state.isAnyRegionRecordingFlowActive)
+        #expect(recording.stopCount == 0)
+        recording.failStart = nil
+        coordinator.beginRecordingHandoff(screen: screen, rect: rect)
+        await coordinator.cancelRecording()
+        #expect(recording.cancelCount == 1)
+        #expect(!state.isAnyRegionRecordingFlowActive)
+        #expect(coordinator.recordingWindowNumbers.isEmpty)
+    }
+
+    @Test("A stop during startup cannot leave an invisible recording running")
+    func uxStopDuringStartup() async throws {
+        let (controller, _, _, _, defaults, name) = makeIsolatedController()
+        let recording = try #require(controller.dependencies.recordingService as? MockScreenRecordingService)
+        let screen = try #require(NSScreen.main)
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer {
+            defaults.removePersistentDomain(forName: name)
+            try? FileManager.default.removeItem(at: directory)
+            RecordingCompletionPanel.dismissForTesting()
+        }
+        var gate: CheckedContinuation<Void, Never>?
+        recording.beforeStart = { await withCheckedContinuation { gate = $0 } }
+        var state = PresentationCoordinatorState()
+        let coordinator = RecordingWorkflowCoordinator(
+            recordingService: recording, permissions: MockPermissions(), pasteboard: MockPasteboard(),
+            getState: { state }, mutateState: { $0(&state) },
+            getSettings: { AppSettings(recordingDirectoryPath: directory.path) },
+            excludedWindowNumbersProvider: { [] }, capturePreviousAppFocus: {}, restorePreviousAppFocus: {}, showBanner: { _ in }
+        )
+        coordinator.beginRecordingHandoff(screen: screen, rect: Rect2D(x: 30, y: 40, width: 300, height: 180))
+        let until = Date().addingTimeInterval(3)
+        while gate == nil && Date() < until { await Task.yield() }
+        let started = try #require(gate)
+        let stop = Task { await coordinator.stopAndSave() }
+        while !coordinator.isFinishing && Date() < until { await Task.yield() }
+        #expect(coordinator.isFinishing)
+        #expect(recording.stopCount == 0)
+        await coordinator.stopAndSave()
+        await coordinator.cancelRecording()
+        started.resume()
+        await stop.value
+        #expect(recording.cancelCount == 0)
+        #expect(!state.isAnyRegionRecordingFlowActive)
+        #expect(!recording.isRecording)
+        #expect(recording.stopCount == 1)
+        #expect(coordinator.recordingWindowNumbers.isEmpty)
+    }
+
+    @Test("A failed recording copy never reports success")
+    func uxCopyRecordingFailure() throws {
+        let clipboard = MockPasteboard()
+        clipboard.rejectFileWrites = true
+        var banners: [String] = []
+        let coordinator = RecordingWorkflowCoordinator(
+            recordingService: MockScreenRecordingService(), permissions: MockPermissions(), pasteboard: clipboard,
+            getState: { PresentationCoordinatorState() }, mutateState: { _ in }, getSettings: { AppSettings() },
+            excludedWindowNumbersProvider: { [] }, capturePreviousAppFocus: {}, restorePreviousAppFocus: {},
+            showBanner: { banners.append($0) }
+        )
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".mp4")
+        try Data([1]).write(to: file)
+        defer { try? FileManager.default.removeItem(at: file) }
+        coordinator.copyRecordingFileToPasteboard(file)
+        #expect(banners == [L10n.string("recording.banner.copy_failed")])
+    }
+
     @Test("RecordingWorkflowCoordinator drives start/pause/resume/stop via mock service")
     func recordingWorkflowCoordinatorLifecycle() async {
         let recording = MockScreenRecordingService()
@@ -737,7 +1025,7 @@ struct ScreenMarkAppTests {
             pasteboard: MockPasteboard(),
             getState: { state },
             mutateState: { apply in apply(&state) },
-            getSettings: { AppSettings() },
+            getSettings: { AppSettings(screenshotDirectoryPath: recording.scratchDirectory.path) },
             excludedWindowNumbersProvider: { [] },
             capturePreviousAppFocus: {},
             restorePreviousAppFocus: {},
@@ -763,7 +1051,7 @@ struct ScreenMarkAppTests {
             pasteboard: MockPasteboard(),
             getState: { state },
             mutateState: { apply in apply(&state) },
-            getSettings: { AppSettings() },
+            getSettings: { AppSettings(screenshotDirectoryPath: recording.scratchDirectory.path) },
             excludedWindowNumbersProvider: { [] },
             capturePreviousAppFocus: {},
             restorePreviousAppFocus: {},
@@ -786,7 +1074,7 @@ struct ScreenMarkAppTests {
             pasteboard: MockPasteboard(),
             getState: { state },
             mutateState: { apply in apply(&state) },
-            getSettings: { AppSettings() },
+            getSettings: { AppSettings(screenshotDirectoryPath: recording.scratchDirectory.path) },
             excludedWindowNumbersProvider: { [] },
             capturePreviousAppFocus: {},
             restorePreviousAppFocus: {},
@@ -804,7 +1092,7 @@ struct ScreenMarkAppTests {
     func recordingWorkflowAutoCopyOnStop() async throws {
         let recording = MockScreenRecordingService()
         let pasteboard = MockPasteboard()
-        var settings = AppSettings()
+        var settings = AppSettings(screenshotDirectoryPath: recording.scratchDirectory.path)
         settings.recordingAutoCopyToClipboard = true
         var state = PresentationCoordinatorState()
         let coordinator = RecordingWorkflowCoordinator(
@@ -1105,7 +1393,7 @@ struct ScreenMarkAppTests {
             pasteboard: MockPasteboard(),
             getState: { state },
             mutateState: { apply in apply(&state) },
-            getSettings: { AppSettings() },
+            getSettings: { AppSettings(screenshotDirectoryPath: recording.scratchDirectory.path) },
             excludedWindowNumbersProvider: { [] },
             capturePreviousAppFocus: {},
             restorePreviousAppFocus: {},
@@ -1127,7 +1415,7 @@ struct ScreenMarkAppTests {
     func recordingWorkflowHangOnClothesline() async throws {
         let recording = MockScreenRecordingService()
         let pasteboard = MockPasteboard()
-        var settings = AppSettings()
+        var settings = AppSettings(screenshotDirectoryPath: recording.scratchDirectory.path)
         settings.recordingAutoCopyToClipboard = true
         var state = PresentationCoordinatorState()
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("hang-rec-\(UUID().uuidString)", isDirectory: true)
@@ -1144,7 +1432,7 @@ struct ScreenMarkAppTests {
             capturePreviousAppFocus: {},
             restorePreviousAppFocus: {},
             showBanner: { _ in },
-            hangRecordingVideo: { manager.hangRecordingVideo($0) }
+            hangRecordingVideo: { manager.hangRecordingVideo($0, preservingOriginal: $1) }
         )
         defer { try? FileManager.default.removeItem(at: dir) }
         guard let screen = NSScreen.main ?? NSScreen.screens.first else { return }
@@ -1162,7 +1450,7 @@ struct ScreenMarkAppTests {
     func recordingWorkflowAutoCopyDisabled() async throws {
         let recording = MockScreenRecordingService()
         let pasteboard = MockPasteboard()
-        var settings = AppSettings()
+        var settings = AppSettings(screenshotDirectoryPath: recording.scratchDirectory.path)
         settings.recordingAutoCopyToClipboard = false
         var state = PresentationCoordinatorState()
         let coordinator = RecordingWorkflowCoordinator(
@@ -2019,5 +2307,62 @@ struct ScreenMarkAppTests {
                 #expect(!value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         }
+    }
+}
+
+extension ScreenMarkAppTests {
+    @Test("Toolbar undo and redo follow the active inline editor, including empty text history")
+    func annotationToolbarHistory() throws {
+        let (controller, _, _, _, defaults, suiteName) = makeIsolatedController()
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let screen = try #require(NSScreen.main)
+        let panel = AnnotationOverlayPanel(for: screen, delegate: controller)
+        panel.alphaValue = 0
+        panel.setFrame(NSRect(x: -3000, y: -3000, width: 900, height: 600), display: false)
+        controller.state.isAnnotating = true
+        let line = AnnotationItem(
+            geometry: .line(start: Point2D(x: 40, y: 80), end: Point2D(x: 240, y: 80)),
+            style: .solid(.presentifyRed), lineWidth: 5
+        )
+        controller.commitAnnotation(line)
+        controller.selectTool(.text)
+        let event = try #require(NSEvent.mouseEvent(
+            with: .leftMouseDown, location: CGPoint(x: 300, y: 220), modifierFlags: [], timestamp: 0,
+            windowNumber: panel.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1
+        ))
+        panel.canvasView.mouseDown(with: event)
+        let editor = try #require(panel.firstResponder as? NSTextView)
+        #expect(!controller.canUndoAnnotation)
+        controller.undoAnnotation()
+        #expect(controller.state.activeDocument.items == [line])
+        editor.insertText("演示文字", replacementRange: editor.selectedRange())
+        #expect(controller.canUndoAnnotation)
+        controller.undoAnnotation()
+        #expect(editor.string.isEmpty)
+        #expect(controller.canRedoAnnotation)
+        controller.undoAnnotation()
+        #expect(controller.state.activeDocument.items == [line])
+        controller.redoAnnotation()
+        #expect(editor.string == "演示文字")
+        panel.canvasView.commitActiveTextIfNeeded()
+        #expect(controller.state.activeDocument.items.count == 2)
+        controller.undoAnnotation()
+        #expect(controller.state.activeDocument.items == [line])
+        controller.redoAnnotation()
+        #expect(controller.state.activeDocument.items.count == 2)
+    }
+
+    @Test("Narrow projectors wrap the floating toolbar without losing whiteboard controls")
+    func narrowAnnotationToolbar() {
+        let (controller, _, _, _, defaults, suiteName) = makeIsolatedController()
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        controller.toggleWhiteboard()
+        let panel = FloatingToolbarPanel(controller: controller)
+        let regular = panel.fittedSize(forVisibleWidth: 1280)
+        let compact = panel.fittedSize(forVisibleWidth: 1024)
+        #expect(compact.width <= 1024 - 16)
+        #expect(compact.height > regular.height)
+        #expect(panel.fittedSize(forVisibleWidth: 800) == compact)
+        #expect(panel.fittedSize(forVisibleWidth: 1280) == regular)
     }
 }

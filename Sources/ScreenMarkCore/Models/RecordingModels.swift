@@ -163,6 +163,12 @@ public struct RecordingSessionClock: Equatable, Sendable {
         return max(0, end - start - accumulatedPause)
     }
 
+    /// All video and audio inputs share the same pause offset, even when their source clocks differ.
+    public func outputTimestamp(for sourceSeconds: Double) -> Double? {
+        guard startedAt != nil, pausedAt == nil, sourceSeconds.isFinite else { return nil }
+        return sourceSeconds - timelineOffset
+    }
+
     /// Additional shift applied to incoming media timestamps after each resume.
     public func mediaTimestampOffset(at now: TimeInterval) -> TimeInterval {
         timelineOffset

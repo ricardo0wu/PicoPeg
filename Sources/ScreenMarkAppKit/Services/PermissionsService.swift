@@ -68,26 +68,22 @@ public final class PermissionsService {
     }
 
     /// Relaunches the current `.app` bundle cleanly so newly granted macOS TCC permissions take effect.
-    public func relaunchApp() {
+    public func relaunchApp() throws {
         let bundleURL = Bundle.main.bundleURL
         guard bundleURL.pathExtension == "app" else { return }
         let proc = Process()
         proc.executableURL = URL(fileURLWithPath: "/usr/bin/open")
         proc.arguments = ["-n", bundleURL.path]
-        try? proc.run()
+        try proc.run()
         NSApp.terminate(nil)
     }
 
-    public func setLaunchAtLogin(_ enabled: Bool) {
+    public func setLaunchAtLogin(_ enabled: Bool) throws {
         guard Bundle.main.bundleURL.pathExtension == "app" else { return }
-        do {
-            if enabled {
-                try SMAppService.mainApp.register()
-            } else {
-                try SMAppService.mainApp.unregister()
-            }
-        } catch {
-            NSLog("[ScreenMark] LaunchAtLogin update failed: \(error.localizedDescription)")
+        if enabled {
+            try SMAppService.mainApp.register()
+        } else {
+            try SMAppService.mainApp.unregister()
         }
     }
 }

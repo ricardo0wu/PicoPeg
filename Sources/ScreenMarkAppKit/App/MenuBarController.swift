@@ -16,6 +16,7 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
         super.init()
 
         menu.delegate = self
+        menu.autoenablesItems = false
         updateStatusIcon()
         statusItem.menu = menu
 
@@ -122,6 +123,7 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
 
         let settings = controller.settings
         let state = controller.state
+        let editing = state.isAnnotating || state.isWhiteboardActive
 
         addItem(
             title: state.isAnnotating ? L10n.string("menubar.stop_annotate") : L10n.string("menubar.start_annotate"),
@@ -130,9 +132,9 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
             action: #selector(toggleAnnotate)
         )
         addItem(
-            title: L10n.string("menubar.clean_annotate"),
+            title: L10n.string(state.isAnnotating && !state.showFloatingToolbar ? "menubar.show_toolbar" : "menubar.clean_annotate"),
             hint: settings.shortcut(for: .toggleAnnotateWithoutControls).displayString,
-            state: state.isAnnotating && !state.showFloatingToolbar,
+            state: false,
             action: #selector(toggleAnnotateClean)
         )
         addItem(
@@ -149,6 +151,12 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
             hint: settings.shortcut(for: .toggleCursorHighlight).displayString,
             state: state.isCursorHighlightActive,
             action: #selector(toggleCursorHighlight)
+        )
+        addItem(
+            title: L10n.string("menubar.laser"),
+            hint: "",
+            state: state.isLaserPointerActive,
+            action: #selector(toggleLaser)
         )
         addItem(
             title: L10n.string("menubar.spotlight"),
@@ -169,7 +177,8 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
             title: L10n.string("menubar.pass_through"),
             hint: settings.shortcut(for: .toggleInteractivePassThrough).displayString,
             state: state.effectivePassThrough,
-            action: #selector(togglePassThrough)
+            action: #selector(togglePassThrough),
+            enabled: editing
         )
         addItem(
             title: L10n.string("menubar.auto_erase"),
@@ -181,7 +190,8 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
             title: L10n.string("menubar.clear_annotations"),
             hint: "⌫",
             state: false,
-            action: #selector(clearAnnotations)
+            action: #selector(clearAnnotations),
+            enabled: editing && controller.canClearAnnotations
         )
         addItem(
             title: L10n.string("menubar.capture_full_screen"),
@@ -193,21 +203,24 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
             title: L10n.string("menubar.capture_region"),
             hint: settings.shortcut(for: .captureRegion).displayString,
             state: false,
-            action: #selector(captureRegion)
+            action: #selector(captureRegion),
+            enabled: !state.isAnyRegionRecordingFlowActive
         )
         if state.isRegionRecordingActive {
             addItem(
                 title: L10n.string("menubar.stop_recording"),
-                hint: "",
+                hint: settings.shortcut(for: .recordRegion).displayString,
                 state: true,
-                action: #selector(stopRecording)
+                action: #selector(stopRecording),
+                enabled: !controller.recordingCoordinator.isFinishing
             )
         } else {
             addItem(
                 title: L10n.string("menubar.record_region"),
                 hint: settings.shortcut(for: .recordRegion).displayString,
                 state: state.isRegionRecordingSelectionActive,
-                action: #selector(recordRegion)
+                action: #selector(recordRegion),
+                enabled: !state.isRegionCaptureActive
             )
         }
         if controller.pinnedScreenshotCount > 0 {
@@ -237,12 +250,9 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
         )
         if controller.clotheslineItemCount > 0 {
             let collapsed = controller.captureCoordinator.clotheslineManager.viewModel.isCollapsed
-            addItem(
-                title: L10n.format("menubar.clothesline_status", controller.clotheslineItemCount),
-                hint: "",
-                state: false,
-                action: #selector(noopClotheslineStatus)
-            )
+            let status = NSMenuItem(title: L10n.format("menubar.clothesline_status", controller.clotheslineItemCount), action: nil, keyEquivalent: "")
+            status.isEnabled = false
+            menu.addItem(status)
             addItem(
                 title: collapsed ? L10n.string("menubar.clothesline_expand") : L10n.string("menubar.clothesline_collapse"),
                 hint: "",
@@ -302,10 +312,11 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
         menu.addItem(quitItem)
     }
 
-    private func addItem(title: String, hint: String, state: Bool, action: Selector) {
+    private func addItem(title: String, hint: String, state: Bool, action: Selector, enabled: Bool = true) {
         let displayTitle = hint.isEmpty ? title : "\(title)   \(hint)"
         let item = NSMenuItem(title: displayTitle, action: action, keyEquivalent: "")
         item.target = self
+        item.isEnabled = enabled
         item.state = state ? .on : .off
         menu.addItem(item)
     }
@@ -315,7 +326,11 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
     }
 
     @objc private func toggleAnnotateClean() {
-        controller.toggleAnnotation(showControls: false)
+        controller.toggleCleanAnnotation()
+    }
+
+    @objc private func toggleLaser() {
+        controller.toggleLaserPointer()
     }
 
     @objc private func toggleWhiteboard() {
@@ -369,8 +384,6 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
     @objc private func restoreLastClosedPin() {
         controller.restoreLastClosedPinnedScreenshot()
     }
-
-    @objc private func noopClotheslineStatus() {}
 
     @objc private func showClothesline() {
         // Defer until after the status-item menu finishes tracking so activation does not

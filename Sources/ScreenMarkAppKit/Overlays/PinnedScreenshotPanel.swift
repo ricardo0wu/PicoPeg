@@ -11,9 +11,25 @@ private struct ClosedPinnedEntry {
     let frame: NSRect
     let alphaValue: CGFloat
 
-    func decodeCGImage() -> CGImage? {
-        guard !pngData.isEmpty,
-              let source = CGImageSourceCreateWithData(pngData as CFData, nil) else {
+    let baseSize: CGSize
+    let scale: CGFloat
+    let originalPNG: Data?
+    let annotations: [AnnotationItem]
+
+    @MainActor init(_ panel: PinnedScreenshotPanel) {
+        let view = panel.pinnedView
+        pngData = view.pngData
+        frame = panel.frame
+        alphaValue = panel.alphaValue
+        baseSize = panel.baseImageSize
+        scale = panel.currentScale
+        annotations = view.committedAnnotations
+        originalPNG = annotations.isEmpty ? nil : view.originalPNG
+    }
+
+    static func decode(_ data: Data) -> CGImage? {
+        guard !data.isEmpty,
+              let source = CGImageSourceCreateWithData(data as CFData, nil) else {
             return nil
         }
         return CGImageSourceCreateImageAtIndex(source, 0, nil)
@@ -46,35 +62,56 @@ public final class PinnedScreenshotManager {
         alphaValue: CGFloat = 1.0,
         onStatusMessage: @escaping @MainActor (String) -> Void
     ) -> PinnedScreenshotPanel {
-        let panel = PinnedScreenshotPanel(
+        let panel = makePanel(
+            cgImage: cgImage, pngData: pngData, frame: screenRect,
+            alphaValue: alphaValue, onStatusMessage: onStatusMessage
+        )
+        present(panel)
+        return panel
+    }
+
+    private func makePanel(
+        cgImage: CGImage, pngData: Data, frame: NSRect, alphaValue: CGFloat,
+        onStatusMessage: @escaping @MainActor (String) -> Void
+    ) -> PinnedScreenshotPanel {
+        PinnedScreenshotPanel(
             cgImage: cgImage,
             pngData: pngData,
-            initialFrame: screenRect,
+            initialFrame: frame,
             initialAlpha: alphaValue,
             pasteboard: pasteboard,
             onStatusMessage: onStatusMessage
         ) { [weak self] closedPanel in
             self?.recordAndRemove(closedPanel)
         }
+    }
+
+    private func present(_ panel: PinnedScreenshotPanel) {
         panels.append(panel)
         onPanelCreated?(panel)
         panel.orderFrontRegardless()
         panel.playLiftAppearanceAnimation()
         notifyChanged()
-        return panel
     }
 
     @discardableResult
     public func restoreLastClosed(onStatusMessage: @escaping @MainActor (String) -> Void) -> Bool {
         while let entry = closedHistory.popLast() {
-            guard let cgImage = entry.decodeCGImage() else { continue }
-            pin(
-                cgImage: cgImage,
-                pngData: entry.pngData,
-                atScreenRect: entry.frame,
+            guard let rendered = ClosedPinnedEntry.decode(entry.pngData) else { continue }
+            let original = entry.originalPNG.flatMap(ClosedPinnedEntry.decode)
+            let panel = makePanel(
+                cgImage: original ?? rendered,
+                pngData: original == nil ? entry.pngData : (entry.originalPNG ?? entry.pngData),
+                frame: NSRect(origin: entry.frame.origin, size: entry.baseSize),
                 alphaValue: entry.alphaValue,
                 onStatusMessage: onStatusMessage
             )
+            if original != nil {
+                panel.pinnedView.restoreAnnotations(entry.annotations, rendered: rendered, png: entry.pngData)
+            }
+            panel.setScale(entry.scale)
+            panel.setFrame(entry.frame, display: false)
+            present(panel)
             return true
         }
         notifyChanged()
@@ -115,11 +152,7 @@ public final class PinnedScreenshotManager {
             onPanelWillClose?(panel)
             panel.pinnedView.cancelPendingTasks()
             if !panel.pinnedView.pngData.isEmpty {
-                closedHistory.append(ClosedPinnedEntry(
-                    pngData: panel.pinnedView.pngData,
-                    frame: panel.frame,
-                    alphaValue: panel.alphaValue
-                ))
+                closedHistory.append(ClosedPinnedEntry(panel))
             }
             panel.orderOut(nil)
         }
@@ -128,14 +161,11 @@ public final class PinnedScreenshotManager {
     }
 
     private func recordAndRemove(_ panel: PinnedScreenshotPanel) {
+        guard panels.contains(where: { $0 === panel }) else { return }
         onPanelWillClose?(panel)
         panel.pinnedView.cancelPendingTasks()
         if !panel.pinnedView.pngData.isEmpty {
-            closedHistory.append(ClosedPinnedEntry(
-                pngData: panel.pinnedView.pngData,
-                frame: panel.frame,
-                alphaValue: panel.alphaValue
-            ))
+            closedHistory.append(ClosedPinnedEntry(panel))
             trimHistory()
         }
         panels.removeAll { $0 === panel }
@@ -167,7 +197,7 @@ public final class PinnedScreenshotManager {
 public final class PinnedScreenshotPanel: NSPanel {
     public let pinnedView: PinnedScreenshotContentView
     public let baseImageSize: NSSize
-    private var currentScale: CGFloat = 1.0
+    fileprivate private(set) var currentScale: CGFloat = 1.0
     private let onClose: @MainActor (PinnedScreenshotPanel) -> Void
     private nonisolated(unsafe) var moveObserver: NSObjectProtocol?
 
@@ -463,6 +493,7 @@ private final class SlimTrackControl: NSView {
 public final class PinnedScreenshotContentView: NSView {
     public let baseLogicalSize: CGSize
     public let annotationBaseImage: CGImage
+    fileprivate let originalPNG: Data
     public private(set) var cgImage: CGImage
     public private(set) var pngData: Data
     public private(set) var committedAnnotations: [AnnotationItem] = []
@@ -520,6 +551,7 @@ public final class PinnedScreenshotContentView: NSView {
     ) {
         self.baseLogicalSize = baseLogicalSize ?? frame.size
         self.annotationBaseImage = cgImage
+        self.originalPNG = pngData
         self.cgImage = cgImage
         self.pngData = pngData
         self.pasteboard = pasteboard
@@ -603,6 +635,13 @@ public final class PinnedScreenshotContentView: NSView {
             self.executeReannotationEffects(effects)
             self.needsDisplay = true
         }
+    }
+
+    fileprivate func restoreAnnotations(_ items: [AnnotationItem], rendered: CGImage, png: Data) {
+        committedAnnotations = items
+        cgImage = rendered
+        pngData = png
+        needsDisplay = true
     }
 
     internal func beginReannotation(
@@ -743,7 +782,7 @@ public final class PinnedScreenshotContentView: NSView {
     }
 
     @discardableResult
-    internal func applyReannotation(copyToClipboard: Bool) -> Bool {
+    internal func applyReannotation(copyToClipboard: Bool, saveURL: URL? = nil) -> Bool {
         guard isReannotating else { return false }
         commitActiveTextIfNeeded()
 
@@ -756,6 +795,12 @@ public final class PinnedScreenshotContentView: NSView {
             items: finalItems,
             settings: effSettings
         ), let encodedPNG = Self.encodePNG(from: composited) else {
+            onStatusMessage(L10n.string("error.screenshot.encode_failed"))
+            return false
+        }
+        if let saveURL, !writePNG(encodedPNG, to: saveURL) { return false }
+        if copyToClipboard && !pasteboard.writeImage(pngData: encodedPNG, cgImage: composited, playSound: false) {
+            onStatusMessage(L10n.string(saveURL == nil ? "banner.copy_failed" : "banner.saved_copy_failed"))
             return false
         }
 
@@ -764,10 +809,7 @@ public final class PinnedScreenshotContentView: NSView {
         committedAnnotations = finalItems
         cleanupReannotationSession()
 
-        if copyToClipboard {
-            pasteboard.writeImage(pngData: encodedPNG, cgImage: composited, playSound: false)
-            flashCopyCheckmark()
-        }
+        if copyToClipboard { flashCopyCheckmark() }
         return true
     }
 
@@ -1376,49 +1418,19 @@ public final class PinnedScreenshotContentView: NSView {
             break
         }
 
-        guard let chars = event.charactersIgnoringModifiers?.lowercased(), !chars.isEmpty,
-              let toolbarModel = reannotationToolbarModel else {
-            super.keyDown(with: event)
-            return
-        }
-
-        switch chars {
-        case "v": selectReannotationTool(.select)
-        case "f": selectReannotationTool(.freehand)
-        case "h": selectReannotationTool(.highlighter)
-        case "l": selectReannotationTool(.line)
-        case "a": selectReannotationTool(.arrow)
-        case "r": selectReannotationTool(.rectangle)
-        case "c": selectReannotationTool(.circle)
-        case "m": selectReannotationTool(.mosaic)
-        case "b": selectReannotationTool(.gaussianBlur)
-        case "n": selectReannotationTool(.numberedBubble)
-        case "t": selectReannotationTool(.text)
-        case "e": selectReannotationTool(.eraser)
-        case "1", "2", "3", "4", "5":
-            if let idx = Int(chars).map({ $0 - 1 }), idx < toolbarModel.colors.count {
-                toolbarModel.useRandomGradient = false
-                toolbarModel.selectedColorIndex = idx
-                handleReannotationStyleChanged(updateSize: false, updateColor: true)
-            }
-        case "6":
-            toolbarModel.useRandomGradient.toggle()
-            handleReannotationStyleChanged(updateSize: false, updateColor: true)
-        case "[":
-            toolbarModel.strokeSizeTier = max(0, toolbarModel.strokeSizeTier - 1)
-            handleReannotationStyleChanged(updateSize: true, updateColor: false)
-        case "]":
-            toolbarModel.strokeSizeTier = min(2, toolbarModel.strokeSizeTier + 1)
-            handleReannotationStyleChanged(updateSize: true, updateColor: false)
-        default:
-            super.keyDown(with: event)
-        }
+        if reannotationToolbarModel?.handleShortcut(
+            event, selectTool: selectReannotationTool, styleChanged: handleReannotationStyleChanged
+        ) == true { return }
+        super.keyDown(with: event)
     }
 
     // MARK: - Actions
 
     @objc private func copyToClipboard() {
-        pasteboard.writeImage(pngData: pngData, cgImage: cgImage, playSound: false)
+        guard pasteboard.writeImage(pngData: pngData, cgImage: cgImage, playSound: false) else {
+            onStatusMessage(L10n.string("banner.copy_failed"))
+            return
+        }
         flashCopyCheckmark()
         onStatusMessage(L10n.string("pin.status.copied"))
     }
@@ -1436,20 +1448,23 @@ public final class PinnedScreenshotContentView: NSView {
         }
     }
 
+    var chooseSaveURL: () -> URL? = {
+        ScreenshotSavePanel.chooseURL(prefix: "ScreenMark_Pin", directory: nil)
+    }
+
     @objc internal func saveAsPNG() {
-        let panel = NSSavePanel()
-        panel.allowedContentTypes = [.png]
-        let formatter = DateFormatter()
-        formatter.dateFormat = "yyyy-MM-dd_HH-mm-ss"
-        panel.nameFieldStringValue = "ScreenMark_Pin_\(formatter.string(from: Date())).png"
-        NSApp.activate(ignoringOtherApps: true)
-        if panel.runModal() == .OK, let url = panel.url {
-            do {
-                try pngData.write(to: url)
-                onStatusMessage(L10n.format("pin.status.saved", url.lastPathComponent))
-            } catch {
-                onStatusMessage(L10n.format("pin.status.save_failed", error.localizedDescription))
-            }
+        guard let url = chooseSaveURL() else { return }
+        _ = writePNG(pngData, to: url)
+    }
+
+    private func writePNG(_ data: Data, to url: URL) -> Bool {
+        do {
+            try data.write(to: url, options: .atomic)
+            onStatusMessage(L10n.format("pin.status.saved", url.lastPathComponent))
+            return true
+        } catch {
+            onStatusMessage(L10n.format("pin.status.save_failed", error.localizedDescription))
+            return false
         }
     }
 

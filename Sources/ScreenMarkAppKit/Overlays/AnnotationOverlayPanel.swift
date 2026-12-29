@@ -50,6 +50,7 @@ public protocol AnnotationCanvasDelegate: AnyObject {
     func whiteboardPreviousPage()
     func whiteboardNextPage()
     func toggleShortcutsCheatsheet()
+    func annotationTextHistoryDidChange(_ editor: NSTextView?)
     func undoAnnotation()
     func redoAnnotation()
     func clearAnnotations()
@@ -62,6 +63,8 @@ public protocol AnnotationCanvasDelegate: AnyObject {
 }
 
 public extension AnnotationCanvasDelegate {
+    func annotationTextHistoryDidChange(_ editor: NSTextView?) {}
+
     func dismissPresentationOverlay() -> Bool {
         guard currentState.overlayVisibility.showShortcutsCheatsheet else { return false }
         toggleShortcutsCheatsheet()
@@ -108,6 +111,7 @@ public final class AnnotationCanvasView: NSView {
     public let displayID: UInt32
 
     private var interaction = AnnotationInteractionSession(configuration: .desktopDefault)
+    private var displayedWhiteboardPage: Int?
     private let textEditor = InlineTextEditorOverlay()
     private var trackingAreaRef: NSTrackingArea?
     private nonisolated(unsafe) var resignKeyObserver: NSObjectProtocol?
@@ -148,6 +152,10 @@ public final class AnnotationCanvasView: NSView {
     }
 
     private func bindTextEditor() {
+        textEditor.onHistoryChange = { [weak self] editor in
+            self?.delegate?.annotationTextHistoryDidChange(editor)
+        }
+
         textEditor.onCommit = { [weak self] text, origin, fontSize, style, existing in
             guard let self, let delegate = self.delegate else { return }
             self.execute(self.interaction.commitText(
@@ -269,6 +277,14 @@ public final class AnnotationCanvasView: NSView {
     }
 
     public func refresh() {
+        if let state = delegate?.currentState {
+            let page = state.isWhiteboardActive ? state.whiteboardPages.currentIndex : nil
+            let selectionRemoved = interaction.selectedItemID.map { state.activeDocument.item(id: $0) == nil } ?? false
+            if page != displayedWhiteboardPage || selectionRemoved || (!state.isAnnotating && !state.isWhiteboardActive) {
+                interaction.clearAllState()
+            }
+            displayedWhiteboardPage = page
+        }
         needsDisplay = true
     }
 
@@ -445,7 +461,8 @@ public final class AnnotationCanvasView: NSView {
             return
         }
 
-        if event.modifierFlags.contains(.command) {
+        let modifiers = event.modifierFlags.shortcutModifiers
+        if modifiers == .command || modifiers == [.command, .shift] {
             let key = event.charactersIgnoringModifiers?.lowercased() ?? ""
             if key == "z" {
                 if event.modifierFlags.contains(.shift) {
@@ -456,6 +473,7 @@ public final class AnnotationCanvasView: NSView {
                 return
             }
             if key == "s" {
+                guard !event.isARepeat else { return }
                 if event.modifierFlags.contains(.shift) {
                     delegate.captureFullScreen()
                 } else {
@@ -471,6 +489,13 @@ public final class AnnotationCanvasView: NSView {
                 delegate.whiteboardNextPage()
                 return
             }
+        }
+
+        // A shortcut the canvas doesn't handle (e.g. Cmd-X) must never fall
+        // through to a bare tool or capture key.
+        guard modifiers.isEmpty || modifiers == .shift else {
+            super.keyDown(with: event)
+            return
         }
 
         switch event.keyCode {
@@ -503,6 +528,8 @@ public final class AnnotationCanvasView: NSView {
             delegate.enterInteractivePassThrough()
             return
         case 51, 117: // Backspace / Forward Delete
+            // After the first press removes a selection, a repeat would clear the entire canvas.
+            guard !event.isARepeat else { return }
             let effects = interaction.deleteSelected()
             if !effects.isEmpty {
                 execute(effects)
@@ -519,6 +546,7 @@ public final class AnnotationCanvasView: NSView {
             return
         }
 
+        if event.isARepeat && chars != "[" && chars != "]" { return }
         switch chars {
         case "v": delegate.selectTool(.select)
         case "f": delegate.selectTool(.freehand)

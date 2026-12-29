@@ -20,6 +20,7 @@ public final class AppController: ObservableObject, AnnotationCanvasDelegate {
                 state.isCursorHighlightActive != oldValue.isCursorHighlightActive ||
                 state.isSpotlightActive != oldValue.isSpotlightActive ||
                 state.isZoomActive != oldValue.isZoomActive ||
+                state.isLaserPointerActive != oldValue.isLaserPointerActive ||
                 state.isAnnotating != oldValue.isAnnotating ||
                 state.isWhiteboardActive != oldValue.isWhiteboardActive {
                 syncOverlayVisibility()
@@ -146,8 +147,8 @@ public final class AppController: ObservableObject, AnnotationCanvasDelegate {
             capturePreviousAppFocus: { [weak self] in self?.capturePreviousAppFocus() },
             restorePreviousAppFocus: { [weak self] in self?.restorePreviousAppFocus() },
             showBanner: { [weak self] msg in self?.showBanner(msg) },
-            hangRecordingVideo: { [weak clotheslineManager] result in
-                clotheslineManager?.hangRecordingVideo(result)
+            hangRecordingVideo: { [weak clotheslineManager] result, preservingOriginal in
+                clotheslineManager?.hangRecordingVideo(result, preservingOriginal: preservingOriginal)
             }
         )
         self.captureCoordinator.onRegionRecordHandoff = { [weak self] screen, rect in
@@ -171,6 +172,8 @@ public final class AppController: ObservableObject, AnnotationCanvasDelegate {
         settingsPersistence.flush()
     }
 
+    private var revertingLoginChange = false
+
     private func applySettingsDiff(_ diff: SettingsChangeSet) {
         settingsPersistence.scheduleSave(settings)
 
@@ -183,8 +186,15 @@ public final class AppController: ObservableObject, AnnotationCanvasDelegate {
         if diff.shortcutsChanged {
             hotKeyConflicts = dependencies.hotKeyService.registerAll(from: settings)
         }
-        if diff.launchAtLoginChanged {
-            dependencies.launchAtLogin.setLaunchAtLogin(settings.launchAtLogin)
+        if diff.launchAtLoginChanged, !revertingLoginChange {
+            do {
+                try dependencies.launchAtLogin.setLaunchAtLogin(settings.launchAtLogin)
+            } catch {
+                revertingLoginChange = true
+                settings.launchAtLogin.toggle()
+                revertingLoginChange = false
+                showBanner(L10n.format("banner.login_item_failed", error.localizedDescription))
+            }
         }
         if diff.monitorsChanged {
             if settings.passThroughModifier == .disabled && state.isTemporaryPassThroughHeld {
@@ -212,7 +222,7 @@ public final class AppController: ObservableObject, AnnotationCanvasDelegate {
         }
         switch action {
         case .toggleAnnotate: toggleAnnotation(showControls: settings.showFloatingToolbarByDefault)
-        case .toggleAnnotateWithoutControls: toggleAnnotation(showControls: false)
+        case .toggleAnnotateWithoutControls: toggleCleanAnnotation()
         case .toggleCursorHighlight: toggleCursorHighlight()
         case .toggleSpotlight: toggleSpotlight()
         case .toggleZoom: toggleZoom()
@@ -224,6 +234,14 @@ public final class AppController: ObservableObject, AnnotationCanvasDelegate {
         case .captureRegion: beginRegionScreenshotToClipboard()
         case .recordRegion: beginRegionRecording()
         case .restoreClosedPin: restoreLastClosedPinnedScreenshot()
+        }
+    }
+
+    public func toggleCleanAnnotation() {
+        if state.isAnnotating {
+            state.showFloatingToolbar.toggle()
+        } else {
+            toggleAnnotation(showControls: false)
         }
     }
 
@@ -241,14 +259,13 @@ public final class AppController: ObservableObject, AnnotationCanvasDelegate {
             if createPanels { NSApp.activate(ignoringOtherApps: true) }
             state.toggleAnnotation(showControls: showControls, settings: settings)
             overlayManager.focusActiveAnnotationPanel()
+            refreshBackgroundForToolIfNeeded()
         }
     }
 
     public func toggleCursorHighlight() {
         state.isCursorHighlightActive.toggle()
-        if state.isCursorHighlightActive && settings.autoEraseEnabled {
-            state.isLaserPointerActive = true
-        } else if !state.isCursorHighlightActive {
+        if !state.isCursorHighlightActive {
             state.isLaserPointerActive = false
             state.laserTrail = LaserTrailState()
         }
@@ -266,6 +283,7 @@ public final class AppController: ObservableObject, AnnotationCanvasDelegate {
 
     public func whiteboardNextPage() {
         guard state.isWhiteboardActive else { return }
+        overlayManager.commitAllActiveTextFields()
         if state.whiteboardNextPage() {
             overlayManager.refreshAnnotationCanvases()
         }
@@ -273,9 +291,17 @@ public final class AppController: ObservableObject, AnnotationCanvasDelegate {
 
     public func whiteboardPreviousPage() {
         guard state.isWhiteboardActive else { return }
+        overlayManager.commitAllActiveTextFields()
         if state.whiteboardPreviousPage() {
             overlayManager.refreshAnnotationCanvases()
         }
+    }
+
+    public func whiteboardInsertPage() {
+        guard state.isWhiteboardActive else { return }
+        overlayManager.commitAllActiveTextFields()
+        state.whiteboardInsertPage()
+        overlayManager.refreshAnnotationCanvases()
     }
 
     public func toggleAllPinsVisibility() { captureCoordinator.toggleAllPinsVisibility() }
@@ -300,6 +326,7 @@ public final class AppController: ObservableObject, AnnotationCanvasDelegate {
             capturePreviousAppFocus()
         }
         state.toggleWhiteboard(settings: settings)
+        refreshBackgroundForToolIfNeeded()
         if createPanels && state.shouldCaptureMouseForAnnotation { NSApp.activate(ignoringOtherApps: true) }
     }
 
@@ -314,7 +341,9 @@ public final class AppController: ObservableObject, AnnotationCanvasDelegate {
     public func toggleInteractivePassThrough() {
         guard state.isAnnotating || state.isWhiteboardActive else { return }
         let entering = !state.isInteractivePassThrough
-        if !entering {
+        if entering {
+            overlayManager.commitAllActiveTextFields()
+        } else {
             capturePreviousAppFocus()
             if createPanels { NSApp.activate(ignoringOtherApps: true) }
         }
@@ -373,9 +402,15 @@ public final class AppController: ObservableObject, AnnotationCanvasDelegate {
 
     // MARK: - Capture, Preferences & Toast Forwarding
 
-    public func saveScreenshot(silent: Bool = false) { captureCoordinator.captureFullScreenToClipboard(saveToDisk: true, silent: silent) }
+    public func saveScreenshot(silent: Bool = false) { captureCoordinator.saveFullScreen(silent: silent) }
     public func captureFullScreenToClipboard(saveToDisk: Bool = false, silent: Bool = false) { captureCoordinator.captureFullScreenToClipboard(saveToDisk: saveToDisk, silent: silent) }
     public func beginRegionScreenshotToClipboard() { captureCoordinator.beginRegionScreenshotToClipboard() }
+    func canTerminate() -> Bool {
+        guard state.isRegionRecordingActive else { return true }
+        showBanner(L10n.string("recording.banner.quit_guard"))
+        return false
+    }
+
     public func beginRegionRecording() { recordingCoordinator.beginRegionRecordingSelection() }
     public func stopActiveRecording() { Task { await recordingCoordinator.stopAndSave() } }
     public func closeAllPinnedScreenshots() { captureCoordinator.closeAllPinnedScreenshots() }
@@ -455,6 +490,7 @@ public final class AppController: ObservableObject, AnnotationCanvasDelegate {
     public func nextStrokeStyle() -> StrokeColorStyle { state.nextStrokeStyle(settings: settings) }
 
     public func selectTool(_ tool: DrawingTool) {
+        if tool != state.activeTool { overlayManager.commitAllActiveTextFields() }
         state.activeTool = tool
         if state.isInteractivePassThrough {
             capturePreviousAppFocus()
@@ -462,7 +498,11 @@ public final class AppController: ObservableObject, AnnotationCanvasDelegate {
             state.isInteractivePassThrough = false
             overlayManager.focusActiveAnnotationPanel()
         }
-        if tool == .mosaic && !state.isWhiteboardActive {
+        refreshBackgroundForToolIfNeeded()
+    }
+
+    private func refreshBackgroundForToolIfNeeded() {
+        if !state.isWhiteboardActive && (state.activeTool == .mosaic || state.activeTool == .gaussianBlur) {
             captureCoordinator.refreshLiveMosaicSnapshots()
         }
     }
@@ -480,8 +520,38 @@ public final class AppController: ObservableObject, AnnotationCanvasDelegate {
     }
 
     public func toggleShortcutsCheatsheet() { state.isShortcutsCheatsheetVisible.toggle() }
-    public func undoAnnotation() { if state.activeDocument.undo() { overlayManager.refreshAnnotationCanvases() } }
-    public func redoAnnotation() { if state.activeDocument.redo() { overlayManager.refreshAnnotationCanvases() } }
+
+    private weak var annotationTextEditor: NSTextView?
+
+    public func annotationTextHistoryDidChange(_ editor: NSTextView?) {
+        annotationTextEditor = editor
+        objectWillChange.send()
+    }
+
+    var canClearAnnotations: Bool {
+        !state.activeDocument.isEmpty || annotationTextEditor?.string.isEmpty == false
+    }
+
+    var canUndoAnnotation: Bool {
+        guard let editor = annotationTextEditor else { return state.activeDocument.canUndo }
+        return editor.undoManager?.canUndo == true
+    }
+
+    var canRedoAnnotation: Bool {
+        guard let editor = annotationTextEditor else { return state.activeDocument.canRedo }
+        return editor.undoManager?.canRedo == true
+    }
+
+    public func undoAnnotation() {
+        if TextEditingShortcuts.perform(KeyCombo(keyCode: 6, modifiers: .command), in: annotationTextEditor) { return }
+        if state.activeDocument.undo() { overlayManager.refreshAnnotationCanvases() }
+    }
+
+    public func redoAnnotation() {
+        if TextEditingShortcuts.perform(KeyCombo(keyCode: 6, modifiers: [.command, .shift]), in: annotationTextEditor) { return }
+        if state.activeDocument.redo() { overlayManager.refreshAnnotationCanvases() }
+    }
+
     public func clearAnnotations() { overlayManager.commitAllActiveTextFields(); state.activeDocument.clear(); overlayManager.refreshAnnotationCanvases() }
 
     public func adjustStrokeWidth(delta: Double) {

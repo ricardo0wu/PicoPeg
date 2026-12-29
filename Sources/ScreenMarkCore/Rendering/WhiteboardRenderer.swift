@@ -14,7 +14,7 @@ public enum WhiteboardRenderer {
         ctx.setFillColor(baseColor.cgColor)
         ctx.fill(bounds)
 
-        let patternColor: RGBAColor = settings.whiteboardTheme.isDark
+        let patternColor: RGBAColor = settings.hasDarkWhiteboardBackground
             ? RGBAColor(red: 1, green: 1, blue: 1, alpha: 0.10)
             : RGBAColor(red: 0.1, green: 0.15, blue: 0.25, alpha: 0.10)
 

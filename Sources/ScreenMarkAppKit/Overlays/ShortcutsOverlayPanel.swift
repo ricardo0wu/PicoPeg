@@ -44,13 +44,24 @@ public final class ShortcutsOverlayPanel: NSPanel {
 struct ShortcutsCheatsheetView: View {
     @ObservedObject var controller: AppController
 
-    private var workflowSteps: [(String, String, String)] {
+    var workflowSteps: [(String, String, String)] {
         [
-            (L10n.string("shortcuts.workflow.step1.title"), L10n.string("shortcuts.workflow.step1.keys"), L10n.string("shortcuts.workflow.step1.desc")),
-            (L10n.string("shortcuts.workflow.step2.title"), L10n.string("shortcuts.workflow.step2.keys"), L10n.string("shortcuts.workflow.step2.desc")),
-            (L10n.string("shortcuts.workflow.step3.title"), L10n.string("shortcuts.workflow.step3.keys"), L10n.string("shortcuts.workflow.step3.desc")),
+            (L10n.string("shortcuts.workflow.step1.title"), controller.settings.shortcut(for: .toggleAnnotate).displayString, L10n.string("shortcuts.workflow.step1.desc")),
+            (L10n.string("shortcuts.workflow.step2.title"), L10n.format("shortcuts.workflow.step2.keys", controller.settings.shortcut(for: .captureRegion).displayString), L10n.string("shortcuts.workflow.step2.desc")),
+            (L10n.string("shortcuts.workflow.step3.title"), L10n.string("shortcuts.workflow.step3.keys"), L10n.format("shortcuts.workflow.step3.desc", controller.settings.shortcut(for: .restoreClosedPin).displayString)),
             (L10n.string("shortcuts.workflow.step4.title"), L10n.string("shortcuts.workflow.step4.keys"), L10n.string("shortcuts.workflow.step4.desc"))
         ]
+    }
+
+    var passThroughRow: (String, String) {
+        switch controller.settings.passThroughModifier {
+        case .fnKey:
+            return (L10n.string("shortcuts.row.pass_through.keys"), L10n.string("shortcuts.row.pass_through.desc"))
+        case .capsLock:
+            return ("Esc · ⇪", L10n.string("shortcuts.row.pass_through.caps"))
+        case .disabled:
+            return ("Esc", L10n.string("shortcuts.row.pass_through.esc"))
+        }
     }
 
     private var annotationRows: [(String, String)] {
@@ -58,6 +69,7 @@ struct ShortcutsCheatsheetView: View {
             (L10n.string("shortcuts.row.select.keys"), L10n.string("shortcuts.row.select.desc")),
             ("F / H / L / A", L10n.string("shortcuts.row.draw_tools.desc")),
             ("R / C / M / T / E", L10n.string("shortcuts.row.shape_tools.desc")),
+            ("B / N", L10n.string("shortcuts.row.blur_number")),
             (L10n.string("shortcuts.row.text_edit.keys"), L10n.string("shortcuts.row.text_edit.desc")),
             ("⌘A / ⌘X / ⌘C / ⌘V", L10n.string("shortcuts.row.text_clipboard.desc")),
             (L10n.string("shortcuts.row.delete_selected.keys"), L10n.string("shortcuts.row.delete_selected.desc")),
@@ -66,7 +78,7 @@ struct ShortcutsCheatsheetView: View {
             (L10n.string("shortcuts.row.marquee_delete.keys"), L10n.string("shortcuts.row.marquee_delete.desc")),
             ("1 – 5 / 6", L10n.string("shortcuts.row.colors.desc")),
             (L10n.string("shortcuts.row.screenshots.keys"), L10n.string("shortcuts.row.screenshots.desc")),
-            (L10n.string("shortcuts.row.pass_through.keys"), L10n.string("shortcuts.row.pass_through.desc")),
+            passThroughRow,
             ("⌘Z / ⌘⇧Z / ⌫", L10n.string("shortcuts.row.history.desc"))
         ]
     }
@@ -142,7 +154,7 @@ struct ShortcutsCheatsheetView: View {
 
                 Divider()
 
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text(L10n.string("shortcuts.annotation_section"))
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.secondary)

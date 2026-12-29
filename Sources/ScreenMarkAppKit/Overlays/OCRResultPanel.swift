@@ -16,10 +16,11 @@ public final class OCRResultPanelController {
         return panel.windowNumber
     }
 
-    public func show(result: OCRRecognitionResult, nearScreenRect anchorRect: NSRect?, on screen: NSScreen?) {
+    @discardableResult
+    public func show(result: OCRRecognitionResult, nearScreenRect anchorRect: NSRect?, on screen: NSScreen?) -> Bool {
         viewModel.text = result.text
         viewModel.lineCount = result.lineCount
-        viewModel.copyAll()
+        let copied = viewModel.copyAll()
 
         let targetPanel = panel ?? makePanel()
         panel = targetPanel
@@ -47,6 +48,7 @@ public final class OCRResultPanelController {
         targetPanel.setFrame(NSRect(origin: origin, size: panelSize), display: true)
         NSApp.activate(ignoringOtherApps: true)
         targetPanel.makeKeyAndOrderFront(nil)
+        return copied
     }
 
     public func close() {
@@ -106,6 +108,7 @@ private final class OCRResultViewModel: ObservableObject {
     @Published var text: String = ""
     @Published var lineCount: Int = 0
     @Published var copiedRecently: Bool = false
+    @Published var copyFailed = false
     @Published var localizationTick: Int = 0
 
     private var resetTask: Task<Void, Never>?
@@ -115,15 +118,18 @@ private final class OCRResultViewModel: ObservableObject {
         self.pasteboard = pasteboard
     }
 
-    func copyAll() {
-        pasteboard.writeString(text)
-        copiedRecently = true
+    @discardableResult
+    func copyAll() -> Bool {
         resetTask?.cancel()
+        copiedRecently = pasteboard.writeString(text)
+        copyFailed = !copiedRecently
+        guard copiedRecently else { return false }
         resetTask = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(1.8))
             guard !Task.isCancelled else { return }
             self?.copiedRecently = false
         }
+        return true
     }
 }
 
@@ -168,9 +174,9 @@ private struct OCRResultView: View {
                 )
 
             HStack {
-                Text(L10n.string("ocr.footer_hint"))
+                Text(L10n.string(viewModel.copyFailed ? "banner.copy_failed" : "ocr.footer_hint"))
                     .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(viewModel.copyFailed ? Color.red : Color.secondary)
                 Spacer()
                 Button(L10n.string("ocr.close_button")) {
                     onClose()

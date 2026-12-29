@@ -55,7 +55,7 @@
 "hotkey.decrease_effect_size" = "Decrease Cursor / Lens Size";
 "hotkey.increase_effect_size" = "Increase Cursor / Lens Size";
 "hotkey.capture_full_screen" = "Full-Screen Capture to Clipboard";
-"hotkey.capture_region" = "Region Capture (Adjustable / Pin)";
+"hotkey.capture_region" = "Select a Screenshot Area";
 "hotkey.record_region" = "Region Screen Recording";
 "hotkey.restore_closed_pin" = "Restore Closed Pinned Screenshot";
 
@@ -70,20 +70,22 @@
 "menubar.stop_annotate" = "Stop Screen Annotation";
 "menubar.start_annotate" = "Start Screen Annotation";
 "menubar.clean_annotate" = "Clean Annotation (Hide Toolbar)";
+"menubar.show_toolbar" = "Show Annotation Toolbar";
 "menubar.whiteboard" = "Whiteboard Mode";
 "menubar.cursor_highlight" = "Cursor Highlight Halo";
+"menubar.laser" = "Laser Pointer Trail";
 "menubar.spotlight" = "Spotlight Mode";
 "menubar.zoom" = "Screen Magnifier";
 "menubar.pass_through" = "Interactive Click-Through";
 "menubar.auto_erase" = "Auto-Erase Strokes";
 "menubar.clear_annotations" = "Clear Current Annotations";
 "menubar.capture_full_screen" = "Capture Full Screen to Clipboard";
-"menubar.capture_region" = "Capture Region (Pin & Copy)";
+"menubar.capture_region" = "Select a Screenshot Area";
 "menubar.record_region" = "Region Screen Recording";
 "menubar.stop_recording" = "Stop Recording & Save";
 "menubar.close_all_pins" = "Close All Pinned Screenshots (%d)";
 "menubar.restore_closed_pin" = "Restore Recently Closed Pin";
-"menubar.save_screenshot" = "Save Annotated Screenshot to File…";
+"menubar.save_screenshot" = "Save Full-Screen PNG";
 "menubar.shortcuts_guide" = "Guide & Shortcuts Cheatsheet";
 "menubar.language" = "Language / 语言";
 "menubar.preferences" = "Preferences…";
@@ -100,11 +102,14 @@
 "banner.full_screenshot_copied_and_saved" = "Full-screen capture copied to clipboard (%d×%d) and saved as PNG";
 "banner.full_screenshot_failed" = "Full-screen capture failed: %@";
 "banner.region_capture_unavailable" = "Unable to capture screen image";
+"banner.region_during_recording" = "Finish recording before selecting a screenshot area.";
 "banner.region_capture_failed" = "Region capture failed: %@";
 "banner.region_copied" = "Region capture copied to clipboard (%d×%d)";
 "banner.region_copied_and_saved" = "Region capture copied to clipboard (%d×%d) and saved as PNG";
-"banner.region_pinned" = "Pinned in place & copied (%d×%d · Drag to move / Double-click to close)";
-"banner.region_pinned_and_saved" = "Pinned in place, copied & saved PNG (%d×%d · Drag to move / Double-click to close)";
+"banner.region_pinned" = "Pinned in place & copied (%d×%d · Drag to move / Double-click to annotate)";
+"banner.copy_failed" = "Could not copy to the clipboard. Try again.";
+"banner.saved_copy_failed" = "PNG saved, but copying to the clipboard failed.";
+"banner.region_pinned_and_saved" = "Pinned in place, copied & saved PNG (%d×%d · Drag to move / Double-click to annotate)";
 "banner.clothesline_hung" = "Hung on clothesline (%d×%d)";
 "banner.clothesline_hung_video" = "Recording hung on clothesline (%d×%d)";
 "banner.clothesline_hang_failed" = "Could not hang screenshot: %@";
@@ -116,6 +121,7 @@
 "banner.clothesline_copy_all" = "Copied %d screenshot(s) to clipboard";
 "banner.region_pin_failed" = "Failed to pin region: %@";
 "banner.png_saved_and_copied" = "Saved PNG and copied to clipboard (%d×%d)";
+"banner.png_saved" = "Saved PNG to %@";
 "banner.png_save_failed" = "Failed to save PNG: %@";
 "banner.ocr_invalid_region" = "OCR failed: invalid selection";
 "banner.ocr_recognizing" = "Running offline text recognition…";
@@ -124,6 +130,8 @@
 "banner.restored_pin" = "Restored recently closed pinned screenshot";
 "banner.no_closed_pins" = "No recently closed pinned screenshots to restore";
 "banner.shortcuts_reset" = "Restored default keyboard shortcuts";
+"banner.login_item_failed" = "Could not change the login item. %@";
+"banner.relaunch_failed" = "Could not relaunch ScreenMark. %@";
 
 /* Errors */
 "error.screenshot.permission_required" = "Screen Recording permission is not active. Open Preferences → General, click Reset & Re-authorize, then relaunch ScreenMark.";
@@ -175,6 +183,8 @@
 "region.bar.pin" = "Pin floating screenshot in place & copy";
 "region.bar.hang" = "Hang on Clothesline";
 "region.bar.ocr" = "Recognize Chinese & English text offline and copy";
+"region.bar.barcode" = "Scan a QR code or barcode and copy its contents";
+"region.bar.beautify" = "Beautify and copy screenshot";
 "region.bar.cancel" = "Cancel capture (Esc)";
 "region.bar.save" = "Save as PNG file";
 "region.bar.confirm" = "Done & copy to clipboard (Return / Double-click)";
@@ -211,11 +221,12 @@
 "banner.pins_shown" = "All pins shown";
 "banner.beautify_copied" = "Beautified PNG copied to clipboard";
 "banner.beautify_failed" = "Quick Beautify export failed";
-"banner.barcode_detected" = "Barcode: %@ — copied to clipboard";
+"banner.barcode_detected" = "Barcode contents copied to the clipboard";
 "banner.barcode_none" = "No barcode found in this region";
 "toolbar.whiteboard_page" = "Page %d of %d";
 "toolbar.whiteboard_previous" = "Previous page";
 "toolbar.whiteboard_next" = "Next page";
+"toolbar.whiteboard_insert" = "Insert a blank page after this page";
 "pin.menu.save_png" = "Save as PNG… (⌘S)";
 "pin.menu.reset_scale" = "Reset to 100% Size (⌘0)";
 "pin.menu.opacity_100" = "Opacity: 100%";
@@ -239,11 +250,11 @@
 "shortcuts.workflow.step1.keys" = "⌃A";
 "shortcuts.workflow.step1.desc" = "Use V to move marks. Esc closes the guide and effects one by one, then toggles click-through.";
 "shortcuts.workflow.step2.title" = "2. Capture";
-"shortcuts.workflow.step2.keys" = "X / ⌘S / ⌃⇧X";
+"shortcuts.workflow.step2.keys" = "X / ⌘S / %@";
 "shortcuts.workflow.step2.desc" = "Drag to select and adjust the edges. Use the toolbar to annotate, pixelate, read text, save a PNG or pin the image. Click ✓, press Return or double-click to copy.";
 "shortcuts.workflow.step3.title" = "3. Pin";
 "shortcuts.workflow.step3.keys" = "Toolbar 📌";
-"shortcuts.workflow.step3.desc" = "Drag to move, scroll to zoom or double-click to edit. Esc closes the pin. ⌃⇧R reopens it.";
+"shortcuts.workflow.step3.desc" = "Drag to move, scroll to zoom or double-click to edit. Esc closes the pin. %@ reopens it.";
 "shortcuts.workflow.step4.title" = "4. Organize";
 "shortcuts.workflow.step4.keys" = "Right-click · Drag";
 "shortcuts.workflow.step4.desc" = "Choose Hang on Clothesline. Drag to reorder or drop into another app to copy.";
@@ -253,6 +264,7 @@
 "shortcuts.row.select.desc" = "Move text or strokes, topmost first";
 "shortcuts.row.draw_tools.desc" = "Freehand Pen / Highlighter / Line / Arrow";
 "shortcuts.row.shape_tools.desc" = "Rectangle / Circle / Mosaic (Option for block) / Text / Eraser";
+"shortcuts.row.blur_number" = "Blur / Numbered marker";
 "shortcuts.row.text_edit.keys" = "Click / Drag Text";
 "shortcuts.row.text_edit.desc" = "Click to edit · ⇧Enter for a new line · Arrows to nudge";
 "shortcuts.row.text_clipboard.desc" = "Select all / Cut / Copy / Paste (or use Ctrl)";
@@ -266,9 +278,11 @@
 "shortcuts.row.marquee_delete.desc" = "Delete individual or multiple annotations";
 "shortcuts.row.colors.desc" = "Favorite colors 1–5 / Random gradient color";
 "shortcuts.row.screenshots.keys" = "S / X (⌘S)";
-"shortcuts.row.screenshots.desc" = "Copy full screen / Adjustable region capture";
+"shortcuts.row.screenshots.desc" = "Copy full screen / Select a screenshot area";
 "shortcuts.row.pass_through.keys" = "Esc · Hold Fn";
 "shortcuts.row.pass_through.desc" = "Toggle click-through · Hold Fn for temporary use";
+"shortcuts.row.pass_through.caps" = "Toggle click-through with Esc or Caps Lock";
+"shortcuts.row.pass_through.esc" = "Switch between drawing and click-through";
 "shortcuts.row.history.desc" = "Undo / Redo / Delete selection or clear canvas";
 
 /* Preferences */
@@ -290,16 +304,19 @@
 "prefs.recording.show_cursor" = "Show mouse cursor in recording";
 "prefs.recording.fps" = "Recording frame rate (FPS)";
 "prefs.recording.save_directory" = "Recording save directory (optional)";
+"prefs.recording.directory_hint" = "Leave blank to use the clothesline. Choose a folder to keep a separate original.";
 "prefs.recording.auto_copy_clipboard" = "Auto-copy recorded video to clipboard";
 
 "prefs.general.section_screenshots" = "Screenshot Saving";
-"prefs.general.auto_save_screenshots" = "Auto-save PNG when ending an annotation session";
+"prefs.general.auto_save_screenshots" = "Auto-save PNGs on capture and when exiting annotation";
 "prefs.general.save_directory" = "Save Directory";
 "prefs.general.choose_directory" = "Choose…";
 "prefs.general.section_permissions" = "macOS Permissions";
 "prefs.general.screen_recording_title" = "Screen Recording";
 "prefs.general.screen_recording_desc" = "Required for region/full-screen screenshots, region screen recording to MP4, and the Screen Magnifier. If still denied after an update, click Reset & Re-authorize.";
 "prefs.general.reset_and_reauthorize" = "Reset & Re-authorize";
+"prefs.general.reset_permission_title" = "Reset screen recording permission?";
+"prefs.general.reset_permission_message" = "ScreenMark will lose its current screen access. Allow it again in System Settings to resume capturing.";
 "prefs.general.granted" = "Granted";
 "prefs.general.open_system_settings" = "Open System Settings";
 "prefs.general.accessibility_title" = "Accessibility (Optional)";
@@ -355,7 +372,7 @@
 "prefs.shortcuts.section_global" = "Global Shortcuts (Click to record)";
 "prefs.shortcuts.conflict_badge" = "In use — click to rebind";
 "prefs.shortcuts.duplicate_conflict" = "%@ is already assigned to \"%@\". Please choose another shortcut.";
-"prefs.shortcuts.inline_hint" = "In-annotation keys: V Move · F/H/L/A/R/C/M/T/E Tools · S Full Shot · X Region · 1–6 Colors · W Whiteboard";
+"prefs.shortcuts.inline_hint" = "V Move · F/H/L/A/R/C/M/B/N/T/E Tools · S Full screen · X Region · 1–6 Colors · W Whiteboard";
 "prefs.shortcuts.reset_defaults" = "Reset Defaults";
 "prefs.shortcuts.press_keys" = "Press shortcut…";
 
@@ -397,12 +414,20 @@
 "recording.hud.pause" = "Pause";
 "recording.hud.resume" = "Resume";
 "recording.hud.stop" = "Stop & Save";
-"recording.hud.discard" = "Cancel";
+"recording.hud.discard" = "Discard…";
+"recording.hud.confirm_discard" = "Discard video";
+"recording.hud.keep" = "Keep recording";
+"recording.hud.starting" = "Starting…";
 "recording.hud.move" = "Move";
 "recording.banner.saved" = "Recording saved (%1$dx%2$d, %3$ds)";
 "recording.banner.saved_only" = "Recording saved";
 "recording.banner.saved_and_copied" = "Recording saved & copied to clipboard (⌘V to paste)";
 "recording.banner.copied" = "Video copied to clipboard (⌘V to paste)";
+"recording.banner.copy_failed" = "Could not copy the video. Check that the file still exists.";
+"recording.banner.saved_copy_failed" = "Video saved. Could not copy it to the clipboard.";
+"recording.banner.missing" = "The recording file could not be found.";
+"recording.banner.quit_guard" = "Stop and save the recording before quitting ScreenMark.";
+"recording.banner.move_failed" = "Could not move the recording area. Check the selection.";
 "recording.banner.failed" = "Recording failed: %@";
 "recording.banner.discarded" = "Recording discarded";
 "recording.completion.title" = "Recording finished";

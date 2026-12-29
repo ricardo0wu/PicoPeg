@@ -471,7 +471,9 @@ public struct AnnotationInteractionSession: Sendable {
             let badge = AnnotationItem(
                 geometry: .numberedBubble(origin: point, number: number),
                 style: nextStyle(),
-                lineWidth: resolvedLineWidth(settings: settings)
+                lineWidth: resolvedLineWidth(settings: settings),
+                autoEraseDuration: autoEraseDuration(settings: settings, modifiers: modifiers),
+                displayID: displayID
             )
             return [.commitNew(badge)]
 
@@ -629,22 +631,22 @@ public struct AnnotationInteractionSession: Sendable {
             activeDraw = nil
             return []
         }
-
-        let shouldAutoErase: Bool
-        if configuration.allowAutoEraseControlInvert {
-            let controlHeld = modifiers.contains(.control)
-            shouldAutoErase = controlHeld ? !settings.autoEraseEnabled : settings.autoEraseEnabled
-        } else {
-            shouldAutoErase = false
+        draftItem = nil
+        activeDraw = nil
+        // The renderer skips empty mask rectangles. They must not consume undo
+        // history or discard redo when the user simply clicks the canvas.
+        switch draft.geometry {
+        case .blurRect(let rect, _), .mosaicRect(let rect, _):
+            guard rect.width >= 1, rect.height >= 1 else { return [] }
+        default:
+            break
         }
 
         var finalItem = draft
         finalItem.createdAt = now
-        finalItem.autoEraseDuration = shouldAutoErase ? settings.autoEraseDelaySeconds : nil
+        finalItem.autoEraseDuration = autoEraseDuration(settings: settings, modifiers: modifiers)
         finalItem.displayID = displayID
 
-        draftItem = nil
-        activeDraw = nil
         return [.commitNew(finalItem)]
     }
 
@@ -687,6 +689,7 @@ public struct AnnotationInteractionSession: Sendable {
         }
         let geometry = AnnotationGeometry.text(origin: origin, content: content, fontSize: fontSize)
         if var item = existing {
+            guard item.geometry != geometry || item.style != style else { return [] }
             item.geometry = geometry
             item.style = style
             item.createdAt = now
@@ -740,6 +743,11 @@ public struct AnnotationInteractionSession: Sendable {
             updated.style = colorStyle
         }
         return updated
+    }
+
+    private func autoEraseDuration(settings: AppSettings, modifiers: PointerModifiers) -> TimeInterval? {
+        guard configuration.allowAutoEraseControlInvert else { return nil }
+        return settings.autoEraseEnabled != modifiers.contains(.control) ? settings.autoEraseDelaySeconds : nil
     }
 
     private func resolvedLineWidth(settings: AppSettings) -> Double {

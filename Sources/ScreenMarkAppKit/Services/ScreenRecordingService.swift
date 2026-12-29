@@ -133,6 +133,7 @@ private final class RecordingMediaProcessor: @unchecked Sendable {
             if paused {
                 self.isPaused = true
                 self.sessionClock.pause(at: now)
+                self.systemPCMRing.clear()
             } else {
                 self.sessionClock.resume(at: now)
                 self.isPaused = false
@@ -311,7 +312,10 @@ private final class RecordingMediaProcessor: @unchecked Sendable {
             config.channelCount = 2
         }
 
-        try? FileManager.default.removeItem(at: outputURL)
+        // The chosen name can become occupied while a permission dialog is open.
+        guard !FileManager.default.fileExists(atPath: outputURL.path) else {
+            throw CocoaError(.fileWriteFileExists)
+        }
         let writer = try AVAssetWriter(outputURL: outputURL, fileType: .mp4)
         let videoSettings: [String: Any] = [
             AVVideoCodecKey: AVVideoCodecType.h264,
@@ -348,7 +352,7 @@ private final class RecordingMediaProcessor: @unchecked Sendable {
             guard writer.canAdd(input) else { throw RecordingServiceError.writerFailed("audio input") }
             writer.add(input)
             aInput = input
-            mixedAudioFormat = Self.makeMixedPCMFormatDescription()
+            mixedAudioFormat = RecordingAudioBuffer.makeMixedPCMFormatDescription()
         }
 
         guard writer.startWriting() else {
@@ -532,8 +536,7 @@ private final class RecordingMediaProcessor: @unchecked Sendable {
         guard CMSampleBufferDataIsReady(sampleBuffer) else { return }
 
         let sourcePTS = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
-        let sourceSeconds = CMTimeGetSeconds(sourcePTS)
-        guard sourceSeconds.isFinite else { return }
+        guard let sourceSeconds = sessionClock.outputTimestamp(for: CMTimeGetSeconds(sourcePTS)) else { return }
 
         switch type {
         case .screen:
@@ -563,8 +566,8 @@ private final class RecordingMediaProcessor: @unchecked Sendable {
             } else {
                 guard timeline.hasStartedSession else { return }
                 guard let mappedSeconds = timeline.acceptAudio(sourceSeconds) else { return }
-                let mappedPTS = CMTime(seconds: mappedSeconds, preferredTimescale: 600)
-                guard let retimed = copySampleBuffer(sampleBuffer, presentationTime: mappedPTS) else { return }
+                let mappedPTS = CMTime(seconds: mappedSeconds, preferredTimescale: 48_000)
+                guard let retimed = RecordingAudioBuffer.retimed(sampleBuffer, presentationTime: mappedPTS) else { return }
                 appendAACAudio(retimed)
             }
 
@@ -577,8 +580,7 @@ private final class RecordingMediaProcessor: @unchecked Sendable {
         guard isActive, !isPaused, captureMic else { return }
         guard CMSampleBufferDataIsReady(sampleBuffer) else { return }
         let sourcePTS = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
-        let sourceSeconds = CMTimeGetSeconds(sourcePTS)
-        guard sourceSeconds.isFinite else { return }
+        guard let sourceSeconds = sessionClock.outputTimestamp(for: CMTimeGetSeconds(sourcePTS)) else { return }
 
         if audioNeedsMix {
             guard let micPCM = extractStereoPCM(from: sampleBuffer) else { return }
@@ -591,8 +593,8 @@ private final class RecordingMediaProcessor: @unchecked Sendable {
         } else {
             guard timeline.hasStartedSession else { return }
             guard let mappedSeconds = timeline.acceptAudio(sourceSeconds) else { return }
-            let mappedPTS = CMTime(seconds: mappedSeconds, preferredTimescale: 600)
-            guard let retimed = copySampleBuffer(sampleBuffer, presentationTime: mappedPTS) else { return }
+            let mappedPTS = CMTime(seconds: mappedSeconds, preferredTimescale: 48_000)
+            guard let retimed = RecordingAudioBuffer.retimed(sampleBuffer, presentationTime: mappedPTS) else { return }
             appendAACAudio(retimed)
         }
     }
@@ -606,7 +608,7 @@ private final class RecordingMediaProcessor: @unchecked Sendable {
         )
         guard mixed.left.count > 0,
               let format = mixedAudioFormat,
-              let pcmBuffer = makePCMSampleBuffer(left: mixed.left, right: mixed.right, format: format, pts: CMTime(seconds: mappedSeconds, preferredTimescale: 600)) else {
+              let pcmBuffer = RecordingAudioBuffer.makePCMSampleBuffer(left: mixed.left, right: mixed.right, format: format, pts: CMTime(seconds: mappedSeconds, preferredTimescale: 48_000)) else {
             return
         }
         appendAACAudio(pcmBuffer)
@@ -632,6 +634,11 @@ private final class RecordingMediaProcessor: @unchecked Sendable {
             throw RecordingServiceError.noFramesCaptured
         }
 
+        // A stationary screen produces sparse frames. End at the actual, unpaused duration,
+        // rather than letting the last inter-frame interval determine the tail of the movie.
+        if let start = sessionStartPTS, writer.status == .writing, duration > 0 {
+            writer.endSession(atSourceTime: start + CMTime(seconds: duration, preferredTimescale: 600))
+        }
         videoInput?.markAsFinished()
         audioInput?.markAsFinished()
         let writerBox = UncheckedSendableAVAssetWriter(writer: writer)
@@ -826,7 +833,10 @@ private final class RecordingMediaProcessor: @unchecked Sendable {
         )
     }
 
-    private static func makeMixedPCMFormatDescription() -> CMFormatDescription? {
+}
+
+enum RecordingAudioBuffer {
+    static func makeMixedPCMFormatDescription() -> CMFormatDescription? {
         var asbd = AudioStreamBasicDescription(
             mSampleRate: 48_000,
             mFormatID: kAudioFormatLinearPCM,
@@ -853,7 +863,7 @@ private final class RecordingMediaProcessor: @unchecked Sendable {
         return format
     }
 
-    private func makePCMSampleBuffer(left: [Float], right: [Float], format: CMFormatDescription, pts: CMTime) -> CMSampleBuffer? {
+    static func makePCMSampleBuffer(left: [Float], right: [Float], format: CMFormatDescription, pts: CMTime) -> CMSampleBuffer? {
         let frames = min(left.count, right.count)
         guard frames > 0 else { return nil }
         var interleaved = [Float]()
@@ -902,16 +912,18 @@ private final class RecordingMediaProcessor: @unchecked Sendable {
         return sampleBuffer
     }
 
-    private func copySampleBuffer(_ sampleBuffer: CMSampleBuffer, presentationTime: CMTime) -> CMSampleBuffer? {
-        var duration = CMSampleBufferGetDuration(sampleBuffer)
-        if !duration.isValid || duration.isIndefinite {
-            duration = CMTime(value: 1, timescale: 600)
+    static func retimed(_ sampleBuffer: CMSampleBuffer, presentationTime: CMTime) -> CMSampleBuffer? {
+        // A single timing entry applies to each PCM frame, not the whole buffer.
+        var timing = CMSampleTimingInfo()
+        guard CMSampleBufferGetSampleTimingInfo(sampleBuffer, at: 0, timingInfoOut: &timing) == noErr else { return nil }
+        if !timing.duration.isNumeric || timing.duration <= .zero {
+            guard let format = CMSampleBufferGetFormatDescription(sampleBuffer),
+                  let sampleRate = CMAudioFormatDescriptionGetStreamBasicDescription(format)?.pointee.mSampleRate,
+                  sampleRate.isFinite, sampleRate >= 1, sampleRate <= Double(Int32.max) else { return nil }
+            timing.duration = CMTime(value: 1, timescale: CMTimeScale(sampleRate.rounded()))
         }
-        var timing = CMSampleTimingInfo(
-            duration: duration,
-            presentationTimeStamp: presentationTime,
-            decodeTimeStamp: .invalid
-        )
+        timing.presentationTimeStamp = presentationTime
+        timing.decodeTimeStamp = .invalid
         var copy: CMSampleBuffer?
         let status = CMSampleBufferCreateCopyWithNewTiming(
             allocator: kCFAllocatorDefault,

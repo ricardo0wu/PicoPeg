@@ -10,6 +10,8 @@ public enum RegionCaptureAction {
     case save(screen: NSScreen, rect: Rect2D, snapshot: CGImage, items: [AnnotationItem])
     case hang(screen: NSScreen, rect: Rect2D, snapshot: CGImage, items: [AnnotationItem])
     case ocr(screen: NSScreen, rect: Rect2D, snapshot: CGImage)
+    case barcode(screen: NSScreen, rect: Rect2D, snapshot: CGImage)
+    case beautify(screen: NSScreen, rect: Rect2D, snapshot: CGImage, items: [AnnotationItem])
     case record(screen: NSScreen, rect: Rect2D)
 }
 
@@ -17,6 +19,8 @@ public enum RegionCaptureAction {
 public final class RegionCaptureController {
     private var panels: [RegionCapturePanel] = []
     private var isActive = false
+    private weak var submittedPanel: RegionCapturePanel?
+    var isPerformingAction: Bool { submittedPanel != nil }
     private var onAction: ((RegionCaptureAction) -> Void)?
     private var onCancelled: (() -> Void)?
     private nonisolated(unsafe) var screenParametersObserver: NSObjectProtocol?
@@ -64,7 +68,7 @@ public final class RegionCaptureController {
                 snapshot: snapshot,
                 settings: settings,
                 onAction: { [weak self] action in
-                    self?.complete(action: action)
+                    self?.complete(action: action, displayID: screen.displayID)
                 },
                 onCancel: { [weak self] in
                     self?.cancel(notify: true)
@@ -96,6 +100,7 @@ public final class RegionCaptureController {
         removeScreenParametersObserver()
         guard isActive || !panels.isEmpty else { return }
         isActive = false
+        submittedPanel = nil
         for panel in panels {
             panel.selectionView.commitActiveTextIfNeeded()
             panel.orderOut(nil)
@@ -123,21 +128,25 @@ public final class RegionCaptureController {
         }
     }
 
-    private func complete(action: RegionCaptureAction) {
-        removeScreenParametersObserver()
-        guard isActive else { return }
-        isActive = false
+    private func complete(action: RegionCaptureAction, displayID: CGDirectDisplayID) {
+        guard isActive, !isPerformingAction else { return }
+        // Keep the frozen image, selection and undo history until the export succeeds.
+        submittedPanel = panels.first { $0.displayID == displayID }
         for panel in panels {
             panel.selectionView.commitActiveTextIfNeeded()
             panel.orderOut(nil)
         }
-        panels.removeAll()
         NSCursor.arrow.set()
+        onAction?(action)
+    }
 
-        let callback = onAction
-        onAction = nil
-        onCancelled = nil
-        callback?(action)
+    func resumeSelection() -> Bool {
+        guard isActive, let panel = submittedPanel else { return false }
+        submittedPanel = nil
+        for window in panels { window.orderFrontRegardless() }
+        panel.makeKeyAndOrderFront(nil)
+        panel.makeFirstResponder(panel.selectionView)
+        return true
     }
 }
 
@@ -185,10 +194,24 @@ private final class RegionCapturePanel: NSPanel {
     override var canBecomeMain: Bool { false }
 }
 
+private extension RegionSelectionSession {
+    // Allow drawing right up to the crop boundary except at the eight visible handles.
+    func drawingResizeHandle(at point: Point2D) -> Handle? {
+        guard let rect, let handle = handle(at: point) else { return nil }
+        guard rect.contains(point) else { return handle }
+        guard rect.width >= 36, rect.height >= 36 else { return nil }
+        switch handle {
+        case .left, .right: return abs(point.y - rect.midY) <= 6 ? handle : nil
+        case .top, .bottom: return abs(point.x - rect.midX) <= 6 ? handle : nil
+        default: return handle
+        }
+    }
+}
+
 // MARK: - Interactive Region Capture Canvas View (Unified Interaction Engine + Shared InlineTextEditorOverlay)
 
 @MainActor
-private final class RegionCaptureView: NSView {
+final class RegionCaptureView: NSView {
     private let screen: NSScreen
     private let snapshot: CGImage
     private let settings: AppSettings
@@ -197,6 +220,7 @@ private final class RegionCaptureView: NSView {
     private let onSelectionStartedOnScreen: @MainActor (CGDirectDisplayID) -> Void
 
     private var selection = RegionSelectionSession()
+    private var selectionStart: Point2D?
     private var selectionRect: Rect2D? { selection.rect }
     private var isAdjusting: Bool { selection.isAdjusting }
     private var windowFrames: [Rect2D] = []
@@ -217,6 +241,7 @@ private final class RegionCaptureView: NSView {
         screen: NSScreen,
         snapshot: CGImage,
         settings: AppSettings,
+        windowFrames: [Rect2D]? = nil,
         onAction: @escaping @MainActor (RegionCaptureAction) -> Void,
         onCancel: @escaping @MainActor () -> Void,
         onSelectionStartedOnScreen: @escaping @MainActor (CGDirectDisplayID) -> Void
@@ -234,13 +259,17 @@ private final class RegionCaptureView: NSView {
         mosaicCache.prewarm(pixelSize: 12.0, canvasWidth: max(1.0, frame.width))
         syncInteractionConfiguration()
         bindTextEditor()
-        Task { @MainActor [weak self] in
-            guard let self else { return }
-            self.windowFrames = await ShareableWindowService.windowFrames(on: screen)
+        if let windowFrames {
+            self.windowFrames = windowFrames
+        } else {
+            Task { @MainActor [weak self] in
+                self?.windowFrames = await ShareableWindowService.windowFrames(on: screen)
+            }
         }
 
         let toolbarView = RegionCaptureToolbarView(
             model: toolbarModel,
+            compactLayout: frame.width < 750,
             onSelectTool: { [weak self] tool in self?.toggleTool(tool) },
             onStyleChanged: { [weak self] updateSize, updateColor in
                 self?.handleToolbarStyleChanged(updateSize: updateSize, updateColor: updateColor)
@@ -250,6 +279,8 @@ private final class RegionCaptureView: NSView {
             onPin: { [weak self] in self?.triggerAction(.pin) },
             onHang: { [weak self] in self?.triggerAction(.hang) },
             onOCR: { [weak self] in self?.triggerAction(.ocr) },
+            onBarcode: { [weak self] in self?.triggerAction(.barcode) },
+            onBeautify: { [weak self] in self?.triggerAction(.beautify) },
             onCancel: { [weak self] in self?.onCancel() },
             onSave: { [weak self] in self?.triggerAction(.save) },
             onConfirm: { [weak self] in self?.triggerAction(.copy) },
@@ -296,8 +327,10 @@ private final class RegionCaptureView: NSView {
     func resetSelection() {
         commitActiveTextIfNeeded()
         selection = RegionSelectionSession()
+        selectionStart = nil
         document = AnnotationDocument()
         interaction.clearAllState()
+        interaction.numberedBubbleCounter.reset()
         toolbarModel.activeTool = nil
         syncUndoRedoBadges()
         toolbarModel.isVisible = false
@@ -379,7 +412,7 @@ private final class RegionCaptureView: NSView {
         }
     }
 
-    private enum ActionKind { case copy, pin, save, hang, ocr, record }
+    private enum ActionKind { case copy, pin, save, hang, ocr, barcode, beautify, record }
 
     private func triggerAction(_ kind: ActionKind) {
         commitActiveTextIfNeeded()
@@ -398,6 +431,10 @@ private final class RegionCaptureView: NSView {
             onAction(.hang(screen: screen, rect: rect, snapshot: snapshot, items: document.items))
         case .ocr:
             onAction(.ocr(screen: screen, rect: rect, snapshot: snapshot))
+        case .barcode:
+            onAction(.barcode(screen: screen, rect: rect, snapshot: snapshot))
+        case .beautify:
+            onAction(.beautify(screen: screen, rect: rect, snapshot: snapshot, items: document.items))
         case .record:
             onAction(.record(screen: screen, rect: rect))
         }
@@ -459,16 +496,11 @@ private final class RegionCaptureView: NSView {
 
     override func mouseMoved(with event: NSEvent) {
         let pt = Point2D(convert(event.locationInWindow, from: nil))
-        magnifierCursor = pt
-        let hovered = WindowSnapEngine.hoveredWindow(at: pt, in: windowFrames)
-        selection.setHoveredWindow(hovered)
-        sampledColor = ColorSampler.sample(
-            from: snapshot,
-            atViewPoint: pt,
-            viewSize: bounds.size,
-            backingScale: Double(screen.backingScaleFactor)
-        )
-        if !isAdjusting || selectionRect == nil {
+        if !isAdjusting {
+            selection.setHoveredWindow(WindowSnapEngine.windowContaining(pt, in: windowFrames))
+        }
+        if toolbarModel.activeTool == nil {
+            updateColorPreview(at: pt)
             needsDisplay = true
         }
         if isAdjusting, let tool = toolbarModel.activeTool, let sel = selectionRect, sel.contains(pt) {
@@ -482,6 +514,16 @@ private final class RegionCaptureView: NSView {
             if needsRedraw { needsDisplay = true }
         }
         updateCursor(at: pt, modifiers: event.modifierFlags.pointerModifiers)
+    }
+
+    private func updateColorPreview(at point: Point2D) {
+        magnifierCursor = point
+        sampledColor = ColorSampler.sample(
+            from: snapshot,
+            atViewPoint: point,
+            viewSize: bounds.size,
+            backingScale: Double(screen.backingScaleFactor)
+        )
     }
 
     private func updateCursorForCurrentMouse() {
@@ -500,14 +542,14 @@ private final class RegionCaptureView: NSView {
             return
         }
         if let tool = toolbarModel.activeTool {
+            if !interaction.isActivelyDragging, let handle = selection.drawingResizeHandle(at: pt) {
+                applySelectionHandleCursor(handle)
+                return
+            }
             if sel.contains(pt) || interaction.isActivelyDragging {
                 interaction
                     .cursorHint(activeTool: tool, modifiers: modifiers)
                     .applyCursor(eraserCursor: AnnotationCanvasView.eraserCursor)
-                return
-            }
-            if let handle = selection.handle(at: pt) {
-                applySelectionHandleCursor(handle)
                 return
             }
             NSCursor.crosshair.set()
@@ -571,8 +613,8 @@ private final class RegionCaptureView: NSView {
             selectionRect: selectionRect,
             scale: Double(screen.backingScaleFactor),
             isAdjusting: isAdjusting,
-            hoveredWindowRect: selection.hoveredWindowRect,
-            magnifierCursor: magnifierCursor,
+            hoveredWindowRect: isAdjusting ? nil : selection.hoveredWindowRect,
+            magnifierCursor: toolbarModel.activeTool == nil ? magnifierCursor : nil,
             sampledColor: sampledColor
         )
     }
@@ -605,6 +647,11 @@ private final class RegionCaptureView: NSView {
 
         // Phase 2 with an active annotation tool: delegate to unified AnnotationInteractionSession
         if isAdjusting, let tool = toolbarModel.activeTool, let sel = selectionRect {
+            if let handle = selection.drawingResizeHandle(at: pt) {
+                selection.beginResize(handle)
+                layoutToolbar()
+                return
+            }
             if sel.contains(pt) {
                 syncInteractionConfiguration()
                 let effects = interaction.pointerDown(
@@ -620,11 +667,6 @@ private final class RegionCaptureView: NSView {
                 execute(effects)
                 updateCursor(at: pt, modifiers: event.modifierFlags.pointerModifiers)
                 needsDisplay = true
-                return
-            }
-            if let handle = selection.handle(at: pt) {
-                selection.beginResize(handle)
-                layoutToolbar()
                 return
             }
             return
@@ -645,11 +687,14 @@ private final class RegionCaptureView: NSView {
             }
             document = AnnotationDocument()
             interaction.clearAllState()
+            interaction.numberedBubbleCounter.reset()
             syncUndoRedoBadges()
         }
 
         // Phase 1: creating new selection
         onSelectionStartedOnScreen(screen.displayID)
+        selectionStart = pt
+        selection.setHoveredWindow(WindowSnapEngine.windowContaining(pt, in: windowFrames))
         selection.begin(at: pt)
         layoutToolbar()
         needsDisplay = true
@@ -658,6 +703,8 @@ private final class RegionCaptureView: NSView {
     override func mouseDragged(with event: NSEvent) {
         let pt = Point2D(convert(event.locationInWindow, from: nil))
         if selection.isDragging {
+            updateColorPreview(at: pt)
+            selection.setHoveredWindow(WindowSnapEngine.windowContaining(pt, in: windowFrames))
             selection.update(to: pt, in: Rect2D(bounds))
             needsDisplay = true
             return
@@ -679,6 +726,19 @@ private final class RegionCaptureView: NSView {
 
     override func mouseUp(with event: NSEvent) {
         if selection.isDragging {
+            if let start = selectionStart {
+                let point = Point2D(convert(event.locationInWindow, from: nil))
+                if start.distance(to: point) <= 3,
+                   let window = WindowSnapEngine.windowContaining(start, in: windowFrames) {
+                    selection.setHoveredWindow(nil)
+                    selection.begin(at: Point2D(x: window.minX, y: window.minY))
+                    selection.update(to: Point2D(x: window.maxX, y: window.maxY), in: Rect2D(bounds))
+                } else {
+                    selection.update(to: point, in: Rect2D(bounds))
+                }
+            }
+            selectionStart = nil
+            selection.setHoveredWindow(nil)
             selection.endDrag()
             layoutToolbar()
             updateCursorForCurrentMouse()
@@ -738,7 +798,7 @@ private final class RegionCaptureView: NSView {
                     syncUndoRedoBadges()
                 }
             case .openTextEditor(let request):
-                textEditor.open(request: request, in: self)
+                textEditor.open(request: request, in: self, canvasBounds: selectionRect?.cgRect)
             case .requestMosaicPrewarm(let pixelSize):
                 mosaicCache.prewarm(pixelSize: pixelSize, canvasWidth: max(1.0, bounds.width))
             }
@@ -814,6 +874,9 @@ private final class RegionCaptureView: NSView {
         default:
             break
         }
+        if isAdjusting, toolbarModel.handleShortcut(
+            event, selectTool: toggleTool, styleChanged: handleToolbarStyleChanged
+        ) { return }
         super.keyDown(with: event)
     }
 

@@ -70,7 +70,7 @@ public final class ClotheslineStore: @unchecked Sendable {
     public func addItem(pngData: Data, pixelWidth: Int, pixelHeight: Int, now: Date = Date()) throws -> ClotheslineItem {
         try fileManager.createDirectory(at: stagingDirectory, withIntermediateDirectories: true)
         let url = try uniqueHangFileURL(extension: "png", for: now)
-        try pngData.write(to: url, options: .atomic)
+        try pngData.write(to: url, options: .withoutOverwriting)
         let item = ClotheslineItem(
             id: UUID(),
             fileURL: url,
@@ -92,11 +92,16 @@ public final class ClotheslineStore: @unchecked Sendable {
         pixelWidth: Int,
         pixelHeight: Int,
         durationSeconds: Double,
+        preservingOriginal: Bool = false,
         now: Date = Date()
     ) throws -> ClotheslineItem {
         try fileManager.createDirectory(at: stagingDirectory, withIntermediateDirectories: true)
         let destination = try uniqueHangFileURL(extension: "mp4", for: now)
-        try moveItemReplacingIfNeeded(from: sourceURL, to: destination)
+        if preservingOriginal {
+            try fileManager.copyItem(at: sourceURL, to: destination)
+        } else {
+            try moveToShelf(from: sourceURL, to: destination)
+        }
         let item = ClotheslineItem(
             id: UUID(),
             fileURL: destination,
@@ -141,16 +146,20 @@ public final class ClotheslineStore: @unchecked Sendable {
 
     @discardableResult
     public func collectAll() throws -> Int {
-        let toTrash = items
         var count = 0
-        for item in toTrash {
+        var processed = 0
+        defer {
+            // A later file can fail after earlier ones have already moved to Trash.
+            items.removeFirst(processed)
+            refreshSavedOrder()
+        }
+        for item in items {
             if fileManager.fileExists(atPath: item.fileURL.path) {
                 try trasher.trashItem(at: item.fileURL)
                 count += 1
             }
+            processed += 1
         }
-        items.removeAll()
-        refreshSavedOrder()
         return count
     }
 
@@ -174,22 +183,18 @@ public final class ClotheslineStore: @unchecked Sendable {
         formatter.dateFormat = "yyyyMMdd_HHmmss"
         let baseStamp = formatter.string(from: now)
         let ms = Int((now.timeIntervalSince1970 * 1000).truncatingRemainder(dividingBy: 1000))
-        var suffix = ms
-        while suffix < 1000 {
+        // Keep the same number of attempts even when the first suffix is 999.
+        for suffix in ms..<(ms + 1000) {
             let name = String(format: "ScreenMark_Hang_%@_%03d.\(ext)", baseStamp, suffix)
             let url = stagingDirectory.appendingPathComponent(name)
             if !fileManager.fileExists(atPath: url.path) {
                 return url
             }
-            suffix += 1
         }
         throw NSError(domain: "ClotheslineStore", code: 1, userInfo: [NSLocalizedDescriptionKey: "Could not allocate unique hang filename"])
     }
 
-    private func moveItemReplacingIfNeeded(from source: URL, to destination: URL) throws {
-        if fileManager.fileExists(atPath: destination.path) {
-            try fileManager.removeItem(at: destination)
-        }
+    private func moveToShelf(from source: URL, to destination: URL) throws {
         do {
             try fileManager.moveItem(at: source, to: destination)
         } catch {

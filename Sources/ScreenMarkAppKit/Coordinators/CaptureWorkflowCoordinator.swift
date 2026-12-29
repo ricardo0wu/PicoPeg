@@ -1,8 +1,24 @@
 import AppKit
 import CoreGraphics
 import Foundation
+import ImageIO
 import ScreenMarkCore
 import UniformTypeIdentifiers
+
+@MainActor
+enum ScreenshotSavePanel {
+    static func chooseURL(prefix: String, directory: URL?) -> URL? {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.png]
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd_HH-mm-ss"
+        panel.nameFieldStringValue = "\(prefix)_\(formatter.string(from: Date())).png"
+        panel.directoryURL = directory
+        NSApp.activate(ignoringOtherApps: true)
+        guard panel.runModal() == .OK else { return nil }
+        return panel.url
+    }
+}
 
 /// Owns full-screen capture, interactive region capture, OCR, live mosaic snapshot refresh,
 /// and pinned screenshot cards — decoupled via DI protocols for deterministic unit testing.
@@ -13,6 +29,9 @@ public final class CaptureWorkflowCoordinator {
     public let clotheslineManager: ClotheslineManager
     public let ocrResultController: OCRResultPanelController
     private var pendingRegionSnapshot: Task<Void, Never>?
+    var chooseRegionSaveURL: (URL) -> URL? = { directory in
+        ScreenshotSavePanel.chooseURL(prefix: "ScreenMark", directory: directory)
+    }
     private weak var activeReannotatingPanel: PinnedScreenshotPanel?
     private var pinAnnotationToolbarPanel: PinAnnotationToolbarPanel?
 
@@ -142,6 +161,14 @@ public final class CaptureWorkflowCoordinator {
     }
 
     public func captureFullScreenToClipboard(saveToDisk: Bool = false, silent: Bool = false) {
+        captureFullScreen(copyToClipboard: true, saveToDisk: saveToDisk, silent: silent)
+    }
+
+    func saveFullScreen(silent: Bool) {
+        captureFullScreen(copyToClipboard: false, saveToDisk: true, silent: silent)
+    }
+
+    private func captureFullScreen(copyToClipboard: Bool, saveToDisk: Bool, silent: Bool) {
         overlayManager.commitAllActiveTextFields()
         let liveMouse = Point2D(NSEvent.mouseLocation)
         guard let screen = overlayManager.screenContaining(globalPoint: liveMouse) else { return }
@@ -168,18 +195,22 @@ public final class CaptureWorkflowCoordinator {
                 isWhiteboard: state.isWhiteboardActive,
                 settings: settings,
                 excludedWindowNumbers: self.excludedWindowNumbersProvider(),
-                copyToClipboard: true,
+                copyToClipboard: copyToClipboard,
                 saveToDisk: shouldSave
             ) { [weak self] result in
                 guard let self else { return }
                 if hadControlsVisible {
                     self.mutateState { $0.isTransientlyHiddenForFullCapture = false }
                 }
-                guard !silent else { return }
                 switch result {
                 case .success(let info):
+                    if !copyToClipboard, let url = info.savedURL {
+                        if !silent { self.showBanner(L10n.format("banner.png_saved", url.path)) }
+                        return
+                    }
+                    guard !silent || info.saveErrorDescription != nil || !info.copiedToClipboard else { return }
                     let key = info.savedURL != nil ? "banner.full_screenshot_copied_and_saved" : "banner.full_screenshot_copied"
-                    self.showBanner(L10n.format(key, info.pixelWidth, info.pixelHeight))
+                    self.showCaptureResult(info, key: key)
                 case .failure(let error):
                     self.showBanner(L10n.format("banner.full_screenshot_failed", error.localizedDescription))
                 }
@@ -188,7 +219,12 @@ public final class CaptureWorkflowCoordinator {
     }
 
     public func beginRegionScreenshotToClipboard() {
+        guard !getState().isAnyRegionRecordingFlowActive else {
+            showBanner(L10n.string("banner.region_during_recording"))
+            return
+        }
         if getState().isRegionCaptureActive {
+            guard !regionCaptureController.isPerformingAction else { return }
             if pendingRegionSnapshot != nil {
                 cancelActiveRegionCaptureAndRestoreFocus()
             } else {
@@ -198,7 +234,9 @@ public final class CaptureWorkflowCoordinator {
         }
         overlayManager.commitAllActiveTextFields()
         if isReannotatingPin {
-            finishActivePinReannotation(copyToClipboard: false, saveToDisk: false, silent: true, restoreFocus: false)
+            guard finishActivePinReannotation(
+                copyToClipboard: false, saveToDisk: false, silent: true, restoreFocus: false
+            ) else { return }
         }
         let initialState = getState()
         let wasAnnotating = initialState.isAnnotating || initialState.isWhiteboardActive
@@ -297,20 +335,29 @@ public final class CaptureWorkflowCoordinator {
 
     public func toggleAllPinsVisibility() {
         if !pinnedScreenshotManager.allPinsHidden && isReannotatingPin {
-            finishActivePinReannotation(copyToClipboard: false, saveToDisk: false, silent: true, restoreFocus: false)
+            guard finishActivePinReannotation(
+                copyToClipboard: false, saveToDisk: false, silent: true, restoreFocus: false
+            ) else { return }
         }
         pinnedScreenshotManager.toggleAllVisibility()
         let key = pinnedScreenshotManager.allPinsHidden ? "banner.pins_hidden" : "banner.pins_shown"
         showBanner(L10n.string(key))
     }
 
-    public func exportBeautified(image: CGImage, pngData: Data, settings: AppSettings) {
-        guard let beautified = BeautifyRenderService.renderPNG(from: image, settings: settings) else {
+    @discardableResult
+    public func exportBeautified(image: CGImage, pngData: Data, settings: AppSettings) -> Bool {
+        guard let beautified = BeautifyRenderService.renderPNG(from: image, settings: settings),
+              let source = CGImageSourceCreateWithData(beautified as CFData, nil),
+              let output = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
             showBanner(L10n.string("banner.beautify_failed"))
-            return
+            return false
         }
-        pasteboard.writeImage(pngData: beautified, cgImage: image, playSound: true)
+        guard pasteboard.writeImage(pngData: beautified, cgImage: output, playSound: true) else {
+            showBanner(L10n.string("banner.copy_failed"))
+            return false
+        }
         showBanner(L10n.string("banner.beautify_copied"))
+        return true
     }
 
     public func runOCROnPinnedPanel(_ panel: PinnedScreenshotPanel) {
@@ -322,17 +369,23 @@ public final class CaptureWorkflowCoordinator {
             guard let self else { return }
             do {
                 let result = try await self.textRecognizer.recognizeText(in: image)
-                self.ocrResultController.show(result: result, nearScreenRect: anchor, on: screen)
-                self.showBanner(L10n.format("banner.ocr_completed", result.characterCount))
+                self.showOCRResult(result, anchor: anchor, screen: screen)
             } catch {
                 self.showBanner(error.localizedDescription)
             }
         }
     }
 
+    private func showOCRResult(_ result: OCRRecognitionResult, anchor: NSRect, screen: NSScreen) {
+        let copied = ocrResultController.show(result: result, nearScreenRect: anchor, on: screen)
+        showBanner(copied ? L10n.format("banner.ocr_completed", result.characterCount) : L10n.string("banner.copy_failed"))
+    }
+
     public func beginPinReannotation(_ panel: PinnedScreenshotPanel) {
         if let current = activeReannotatingPanel, current !== panel {
-            finishActivePinReannotation(copyToClipboard: false, saveToDisk: false, silent: true, restoreFocus: false)
+            guard finishActivePinReannotation(
+                copyToClipboard: false, saveToDisk: false, silent: true, restoreFocus: false
+            ) else { return }
         }
         if activeReannotatingPanel === panel, panel.pinnedView.isReannotating {
             panel.orderFrontRegardless()
@@ -409,16 +462,18 @@ public final class CaptureWorkflowCoordinator {
         restoreFocus: Bool = true
     ) -> Bool {
         guard let panel = activeReannotatingPanel else { return false }
-        let applied = panel.pinnedView.applyReannotation(copyToClipboard: copyToClipboard)
-        teardownPinReannotation(cancelOnPanel: false, restoreFocus: restoreFocus && !saveToDisk)
-        if applied {
-            if saveToDisk {
-                panel.pinnedView.saveAsPNG()
-            } else if !silent {
-                showBanner(L10n.string("pin.status.reannotate_applied"))
-            }
+        let saveURL = saveToDisk ? panel.pinnedView.chooseSaveURL() : nil
+        guard !saveToDisk || saveURL != nil,
+              panel.pinnedView.applyReannotation(copyToClipboard: copyToClipboard, saveURL: saveURL) else {
+            panel.makeKeyAndOrderFront(nil)
+            panel.makeFirstResponder(panel.pinnedView)
+            return false
         }
-        return applied
+        teardownPinReannotation(cancelOnPanel: false, restoreFocus: restoreFocus)
+        if !silent && !saveToDisk && copyToClipboard {
+            showBanner(L10n.string("pin.status.reannotate_applied"))
+        }
+        return true
     }
 
     public func cancelActivePinReannotation(silent: Bool = false) {
@@ -485,18 +540,60 @@ public final class CaptureWorkflowCoordinator {
                 )
             }
 
+        case .beautify(let screen, let rect, let snapshot, let items):
+            let settings = getSettings()
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                do {
+                    let info = try await self.screenCapture.composeFromSnapshot(
+                        snapshotImage: snapshot, screenSize: screen.frame.size, scale: screen.backingScaleFactor,
+                        cropRectInView: rect, items: items, settings: settings,
+                        copyToClipboard: false, saveToDisk: false, explicitSaveURL: nil
+                    )
+                    if self.exportBeautified(image: info.cgImage, pngData: info.pngData, settings: settings) {
+                        self.finishActiveRegionCapture(restoreFocusWhenDone: true)
+                    } else {
+                        self.resumeSelectionOrCancel()
+                    }
+                } catch {
+                    self.resumeSelectionOrCancel()
+                    self.showBanner(L10n.format("banner.region_capture_failed", error.localizedDescription))
+                }
+            }
+
+        case .barcode(let screen, let rect, let snapshot):
+            let pixelRect = GeometryEngine.pixelCropRect(
+                forAppKitRect: rect, inScreenSize: screen.frame.size, scale: Double(screen.backingScaleFactor)
+            )
+            guard pixelRect.width >= 2, pixelRect.height >= 2,
+                  let cropped = snapshot.cropping(to: pixelRect) else {
+                resumeSelectionOrCancel()
+                showBanner(L10n.string("banner.barcode_none"))
+                return
+            }
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                let results = await BarcodeDetectionService.detectBarcodes(in: cropped)
+                guard let primary = BarcodePayloadParser.primaryPayload(from: results) else {
+                    self.resumeSelectionOrCancel()
+                    self.showBanner(L10n.string("banner.barcode_none"))
+                    return
+                }
+                guard self.pasteboard.writeString(primary.payload) else {
+                    self.resumeSelectionOrCancel()
+                    self.showBanner(L10n.string("banner.copy_failed"))
+                    return
+                }
+                self.finishActiveRegionCapture(restoreFocusWhenDone: true)
+                self.showBanner(L10n.string("banner.barcode_detected"))
+            }
+
         case .save(let screen, let rect, let snapshot, let items):
             let currentSettings = getSettings()
-            let panel = NSSavePanel()
-            panel.allowedContentTypes = [.png]
-            let formatter = DateFormatter()
-            formatter.dateFormat = "yyyy-MM-dd_HH-mm-ss"
-            panel.nameFieldStringValue = "ScreenMark_\(formatter.string(from: Date())).png"
-            let dirPath = (currentSettings.screenshotDirectoryPath as NSString).expandingTildeInPath
-            panel.directoryURL = URL(fileURLWithPath: dirPath, isDirectory: true)
-            NSApp.activate(ignoringOtherApps: true)
-            guard panel.runModal() == .OK, let url = panel.url else {
-                cancelActiveRegionCaptureAndRestoreFocus()
+            let dirPath = (currentSettings.effectiveScreenshotDirectoryPath as NSString).expandingTildeInPath
+            let directory = URL(fileURLWithPath: dirPath, isDirectory: true)
+            guard let url = chooseRegionSaveURL(directory) else {
+                resumeSelectionOrCancel()
                 return
             }
 
@@ -520,7 +617,7 @@ public final class CaptureWorkflowCoordinator {
             )
             guard pixelRect.width >= 2, pixelRect.height >= 2,
                   let cropped = snapshot.cropping(to: pixelRect) else {
-                cancelActiveRegionCaptureAndRestoreFocus()
+                resumeSelectionOrCancel()
                 showBanner(L10n.string("banner.ocr_invalid_region"))
                 return
             }
@@ -536,17 +633,17 @@ public final class CaptureWorkflowCoordinator {
                 do {
                     let result = try await self.textRecognizer.recognizeText(in: cropped)
                     self.finishActiveRegionCapture(restoreFocusWhenDone: false)
-                    self.ocrResultController.show(result: result, nearScreenRect: anchorScreenRect, on: screen)
-                    self.showBanner(L10n.format("banner.ocr_completed", result.characterCount))
+                    self.showOCRResult(result, anchor: anchorScreenRect, screen: screen)
                 } catch {
-                    self.cancelActiveRegionCaptureAndRestoreFocus()
+                    self.resumeSelectionOrCancel()
                     self.showBanner(error.localizedDescription)
                 }
             }
 
         case .record(let screen, let rect):
             regionCaptureController.cancel(notify: false)
-            finishActiveRegionCapture(restoreFocusWhenDone: false)
+            // Recording is a handoff, not a completed screenshot. Preserve desktop annotations.
+            mutateState { _ = $0.cancelRegionCapture() }
             onRegionRecordHandoff?(screen, rect)
         }
     }
@@ -570,17 +667,15 @@ public final class CaptureWorkflowCoordinator {
                 saveToDisk: settings.autoSaveSessionScreenshots,
                 explicitSaveURL: nil
             )
-            finishActiveRegionCapture(restoreFocusWhenDone: true)
-            let key = info.savedURL != nil ? "banner.region_copied_and_saved" : "banner.region_copied"
-            showBanner(L10n.format(key, info.pixelWidth, info.pixelHeight))
-            let codes = await BarcodeDetectionService.detectBarcodes(in: info.cgImage)
-            if let primary = BarcodePayloadParser.primaryPayload(from: codes) {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(primary.payload, forType: .string)
-                showBanner(L10n.format("banner.barcode_detected", primary.payload))
+            if info.copiedToClipboard {
+                finishActiveRegionCapture(restoreFocusWhenDone: true)
+            } else {
+                resumeSelectionOrCancel()
             }
+            let key = info.savedURL != nil ? "banner.region_copied_and_saved" : "banner.region_copied"
+            showCaptureResult(info, key: key)
         } catch {
-            cancelActiveRegionCaptureAndRestoreFocus()
+            resumeSelectionOrCancel()
             showBanner(L10n.format("banner.region_capture_failed", error.localizedDescription))
         }
     }
@@ -604,15 +699,18 @@ public final class CaptureWorkflowCoordinator {
                 saveToDisk: false,
                 explicitSaveURL: nil
             )
-            finishActiveRegionCapture(restoreFocusWhenDone: true)
-            clotheslineManager.hang(
+            if clotheslineManager.hang(
                 pngData: info.pngData,
                 pixelWidth: info.pixelWidth,
                 pixelHeight: info.pixelHeight,
                 on: screen
-            )
+            ) {
+                finishActiveRegionCapture(restoreFocusWhenDone: true)
+            } else {
+                resumeSelectionOrCancel()
+            }
         } catch {
-            cancelActiveRegionCaptureAndRestoreFocus()
+            resumeSelectionOrCancel()
             showBanner(L10n.format("banner.region_capture_failed", error.localizedDescription))
         }
     }
@@ -651,9 +749,9 @@ public final class CaptureWorkflowCoordinator {
                 self?.showBanner(msg)
             }
             let key = info.savedURL != nil ? "banner.region_pinned_and_saved" : "banner.region_pinned"
-            showBanner(L10n.format(key, info.pixelWidth, info.pixelHeight))
+            showCaptureResult(info, key: key)
         } catch {
-            cancelActiveRegionCaptureAndRestoreFocus()
+            resumeSelectionOrCancel()
             showBanner(L10n.format("banner.region_pin_failed", error.localizedDescription))
         }
     }
@@ -679,14 +777,31 @@ public final class CaptureWorkflowCoordinator {
                 explicitSaveURL: url
             )
             finishActiveRegionCapture(restoreFocusWhenDone: true)
-            showBanner(L10n.format("banner.png_saved_and_copied", info.pixelWidth, info.pixelHeight))
+            showCaptureResult(info, key: "banner.png_saved_and_copied")
         } catch {
-            cancelActiveRegionCaptureAndRestoreFocus()
+            resumeSelectionOrCancel()
             showBanner(L10n.format("banner.png_save_failed", error.localizedDescription))
         }
     }
 
+    private func showCaptureResult(_ info: ScreenshotResult, key: String) {
+        var message = info.copiedToClipboard
+            ? L10n.format(key, info.pixelWidth, info.pixelHeight)
+            : L10n.string(info.savedURL == nil ? "banner.copy_failed" : "banner.saved_copy_failed")
+        if let error = info.saveErrorDescription {
+            message += " · " + L10n.format("banner.png_save_failed", error)
+        }
+        showBanner(message)
+    }
+
+    private func resumeSelectionOrCancel() {
+        if !regionCaptureController.resumeSelection() {
+            cancelActiveRegionCaptureAndRestoreFocus()
+        }
+    }
+
     private func finishActiveRegionCapture(restoreFocusWhenDone: Bool) {
+        regionCaptureController.cancel(notify: false)
         let settings = getSettings()
         var ctx: SuspendedCaptureContext?
         mutateState { state in
@@ -705,6 +820,7 @@ public final class CaptureWorkflowCoordinator {
     public func cancelActiveRegionCaptureAndRestoreFocus() {
         pendingRegionSnapshot?.cancel()
         pendingRegionSnapshot = nil
+        regionCaptureController.cancel(notify: false)
         var ctx: SuspendedCaptureContext?
         mutateState { state in
             ctx = state.cancelRegionCapture()

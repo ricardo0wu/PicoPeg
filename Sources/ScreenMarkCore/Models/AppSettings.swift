@@ -359,6 +359,11 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.shortcuts = shortcuts
     }
 
+    public var hasDarkWhiteboardBackground: Bool {
+        let color = whiteboardTheme.backgroundColor(customColor: whiteboardCustomColor)
+        return 0.2126 * color.red + 0.7152 * color.green + 0.0722 * color.blue < 0.5
+    }
+
     public var recordingAudioConfig: RecordingAudioConfig {
         RecordingAudioConfig(
             captureSystemAudio: recordingCaptureSystemAudio,
@@ -368,8 +373,19 @@ public struct AppSettings: Codable, Equatable, Sendable {
         )
     }
 
+    public var customRecordingDirectoryPath: String? {
+        guard let path = recordingDirectoryPath,
+              !path.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return path
+    }
+
+    public var effectiveScreenshotDirectoryPath: String {
+        screenshotDirectoryPath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            ? "~/Desktop/ScreenMark" : screenshotDirectoryPath
+    }
+
     public var effectiveRecordingDirectoryPath: String {
-        recordingDirectoryPath ?? screenshotDirectoryPath
+        customRecordingDirectoryPath ?? effectiveScreenshotDirectoryPath
     }
 
     public var beautifySettings: BeautifySettings {

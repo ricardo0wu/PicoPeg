@@ -47,6 +47,7 @@ public final class RecordingHUDController {
     public func show(
         screen: NSScreen,
         selectionRect: Rect2D,
+        starting: Bool = false,
         onPause: @escaping () -> Void,
         onResume: @escaping () -> Void,
         onStop: @escaping () -> Void,
@@ -84,6 +85,7 @@ public final class RecordingHUDController {
                 self?.endBorderDrag()
             }
         )
+        handle.ignoresMouseEvents = starting
         handle.orderFrontRegardless()
         dragHandlePanels = [handle]
 
@@ -101,6 +103,7 @@ public final class RecordingHUDController {
         control.onUserMoved = { [weak self] in
             self?.didUserMoveControlPanel = true
         }
+        control.model.isStarting = starting
         controlPanel = control
         applyUnifiedLayout(screen: screen, selectionRect: selectionRect)
         control.orderFrontRegardless()
@@ -191,6 +194,13 @@ public final class RecordingHUDController {
         if syncControl {
             controlPanel?.setLayoutFrame(resolved.controlFrame)
         }
+    }
+
+    func recordingDidStart() {
+        clock.start(at: ProcessInfo.processInfo.systemUptime)
+        for handle in dragHandlePanels { handle.ignoresMouseEvents = false }
+        controlPanel?.model.isStarting = false
+        controlPanel?.refreshTimer()
     }
 
     public func setPaused(_ paused: Bool) {
@@ -464,7 +474,7 @@ final class RecordingDragHandleView: NSView {
 
 @MainActor
 private final class RecordingControlPanel: NSPanel, NSWindowDelegate {
-    private let model: RecordingControlModel
+    let model: RecordingControlModel
     private let hosting: NSHostingView<RecordingControlCapsuleView>
     var onUserMoved: (() -> Void)?
     private var layoutFrameUpdate = false
@@ -529,13 +539,15 @@ private final class RecordingControlPanel: NSPanel, NSWindowDelegate {
 }
 
 @MainActor
-private final class RecordingControlModel: ObservableObject {
+final class RecordingControlModel: ObservableObject {
     private let elapsedProvider: () -> TimeInterval
     private let isPausedProvider: () -> Bool
     let onPause: () -> Void
     let onResume: () -> Void
     let onStop: () -> Void
-    let onCancel: () -> Void
+    private let onCancel: () -> Void
+    @Published var isStarting = false
+    @Published private(set) var confirmingDiscard = false
     @Published var elapsedText = "00:00"
     @Published var isPaused = false
 
@@ -556,6 +568,21 @@ private final class RecordingControlModel: ObservableObject {
         tick()
     }
 
+    func requestDiscard() {
+        guard !isStarting else { return }
+        confirmingDiscard = true
+    }
+
+    func keepRecording() {
+        confirmingDiscard = false
+    }
+
+    func confirmDiscard() {
+        guard confirmingDiscard, !isStarting else { return }
+        confirmingDiscard = false
+        onCancel()
+    }
+
     func tick() {
         isPaused = isPausedProvider()
         let elapsed = elapsedProvider()
@@ -566,31 +593,42 @@ private final class RecordingControlModel: ObservableObject {
     }
 }
 
-private struct RecordingControlCapsuleView: View {
+struct RecordingControlCapsuleView: View {
     @ObservedObject var model: RecordingControlModel
 
     var body: some View {
         HStack(spacing: 10) {
             Circle()
-                .fill(model.isPaused ? Color.orange : Color.red)
+                .fill(model.isStarting || model.isPaused ? Color.orange : Color.red)
                 .frame(width: 10, height: 10)
-                .opacity(model.isPaused ? 1 : 0.85)
-                .animation(model.isPaused ? nil : .easeInOut(duration: 0.8).repeatForever(autoreverses: true), value: model.isPaused)
-            Text(model.elapsedText)
+            Text(model.isStarting ? "00:00" : model.elapsedText)
                 .font(.system(size: 14, weight: .semibold, design: .monospaced))
-                .foregroundStyle(.white)
-            Button(model.isPaused ? L10n.string("recording.hud.resume") : L10n.string("recording.hud.pause")) {
-                model.isPaused ? model.onResume() : model.onPause()
+            // Keep the controls in place. A double-click on Discard lands on Keep, never Confirm.
+            ZStack {
+                HStack(spacing: 10) {
+                    Button(L10n.string(model.isPaused ? "recording.hud.resume" : "recording.hud.pause")) {
+                        model.isPaused ? model.onResume() : model.onPause()
+                    }
+                    Button(L10n.string("recording.hud.stop")) { model.onStop() }
+                    Button(L10n.string("recording.hud.discard")) { model.requestDiscard() }
+                        .foregroundStyle(.white.opacity(0.82))
+                }
+                .opacity(model.isStarting || model.confirmingDiscard ? 0 : 1)
+                .allowsHitTesting(!model.isStarting && !model.confirmingDiscard)
+                .accessibilityHidden(model.isStarting || model.confirmingDiscard)
+                HStack(spacing: 12) {
+                    Button(L10n.string("recording.hud.confirm_discard")) { model.confirmDiscard() }
+                        .foregroundStyle(.red)
+                    Button(L10n.string("recording.hud.keep")) { model.keepRecording() }
+                }
+                .opacity(model.confirmingDiscard ? 1 : 0)
+                .allowsHitTesting(model.confirmingDiscard)
+                .accessibilityHidden(!model.confirmingDiscard)
+                if model.isStarting { Text(L10n.string("recording.hud.starting")) }
             }
             .buttonStyle(.plain)
-            .foregroundStyle(.white)
-            Button(L10n.string("recording.hud.stop")) { model.onStop() }
-                .buttonStyle(.plain)
-                .foregroundStyle(.white)
-            Button(L10n.string("recording.hud.discard")) { model.onCancel() }
-                .buttonStyle(.plain)
-                .foregroundStyle(.white.opacity(0.75))
         }
+        .foregroundStyle(.white)
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .background(Color(white: 0.08, opacity: 0.94), in: Capsule())

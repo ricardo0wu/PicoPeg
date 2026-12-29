@@ -13,6 +13,7 @@ public struct ScreenshotResult: @unchecked Sendable {
     public let pixelHeight: Int
     public let copiedToClipboard: Bool
     public let savedURL: URL?
+    public internal(set) var saveErrorDescription: String? = nil
 }
 
 public enum ScreenshotError: LocalizedError {
@@ -82,28 +83,32 @@ private struct DisplayCaptureDescriptor: Sendable {
 public final class LivePasteboardWriter: PasteboardWriting {
     private var activePasteboardProvider: LazyTIFFPasteboardProvider?
 
-    public init() {}
+    private let target: NSPasteboard?
+    private var pasteboard: NSPasteboard { target ?? .general }
 
-    public func writeString(_ text: String) {
-        let pasteboard = NSPasteboard.general
+    public init(pasteboard: NSPasteboard? = nil) {
+        self.target = pasteboard
+    }
+
+    @discardableResult
+    public func writeString(_ text: String) -> Bool {
         pasteboard.clearContents()
-        pasteboard.setString(text, forType: .string)
+        return pasteboard.setString(text, forType: .string)
     }
 
     /// Writes PNG eagerly and registers a lazy `NSPasteboardItemDataProvider` for TIFF so copying large
     /// Retina screenshots never synchronously allocates/encodes huge uncompressed TIFF buffers unless requested.
-    public func writeImage(pngData: Data, cgImage: CGImage, playSound: Bool) {
-        let pasteboard = NSPasteboard.general
-        pasteboard.clearContents()
-        let pbItem = NSPasteboardItem()
-        pbItem.setData(pngData, forType: .png)
+    @discardableResult
+    public func writeImage(pngData: Data, cgImage: CGImage, playSound: Bool) -> Bool {
+        let item = NSPasteboardItem()
+        guard !pngData.isEmpty, item.setData(pngData, forType: .png) else { return false }
         let provider = LazyTIFFPasteboardProvider(cgImage: cgImage)
+        item.setDataProvider(provider, forTypes: [.tiff])
+        pasteboard.clearContents()
+        guard pasteboard.writeObjects([item]) else { return false }
         activePasteboardProvider = provider
-        pbItem.setDataProvider(provider, forTypes: [.tiff])
-        pasteboard.writeObjects([pbItem])
-        if playSound {
-            playShutterSound()
-        }
+        if playSound { playShutterSound() }
+        return true
     }
 
     private static let imagePasteboardExtensions: Set<String> = [
@@ -114,32 +119,29 @@ public final class LivePasteboardWriter: PasteboardWriting {
         let existing = urls.filter { FileManager.default.fileExists(atPath: $0.path) }
         guard !existing.isEmpty else { return 0 }
 
-        let pasteboard = NSPasteboard.general
-        pasteboard.clearContents()
-
         if existing.count == 1 {
             let url = existing[0]
             let ext = url.pathExtension.lowercased()
             if Self.imagePasteboardExtensions.contains(ext) {
                 let pbItem = NSPasteboardItem()
-                pbItem.setString(url.absoluteString, forType: .fileURL)
+                guard pbItem.setString(url.absoluteString, forType: .fileURL) else { return 0 }
                 if let data = try? Data(contentsOf: url),
                    let source = CGImageSourceCreateWithData(data as CFData, nil),
                    let cgImage = CGImageSourceCreateImageAtIndex(source, 0, nil) {
-                    pbItem.setData(data, forType: .png)
+                    if ext == "png" { pbItem.setData(data, forType: .png) }
                     let provider = LazyTIFFPasteboardProvider(cgImage: cgImage)
                     activePasteboardProvider = provider
                     pbItem.setDataProvider(provider, forTypes: [.tiff])
                 }
-                pasteboard.writeObjects([pbItem])
-            } else {
-                pasteboard.writeObjects([url as NSURL])
+                pasteboard.clearContents()
+                return pasteboard.writeObjects([pbItem]) ? 1 : 0
             }
-            return 1
+            pasteboard.clearContents()
+            return pasteboard.writeObjects([url as NSURL]) ? 1 : 0
         }
 
-        pasteboard.writeObjects(existing as [NSURL])
-        return existing.count
+        pasteboard.clearContents()
+        return pasteboard.writeObjects(existing as [NSURL]) ? existing.count : 0
     }
 
     private func playShutterSound() {
@@ -180,7 +182,7 @@ public final class ScreenshotService {
         let scale = screen.backingScaleFactor
         let items = document.items(forDisplay: screen.displayID)
         let now = Date().timeIntervalSinceReferenceDate
-        let screenshotDir = settings.screenshotDirectoryPath
+        let screenshotDir = settings.effectiveScreenshotDirectoryPath
 
         Task { @MainActor in
             var backgroundImage: SendableCGImage? = nil
@@ -201,7 +203,7 @@ public final class ScreenshotService {
                 }
             }
 
-            let encodeTask = Task.detached(priority: .userInitiated) { () -> Result<(SendableCGImage, Data, URL?), Error> in
+            let encodeTask = Task.detached(priority: .userInitiated) { () -> Result<(SendableCGImage, Data, SaveOutcome), Error> in
                 guard var fullImage = Self.renderCompositeImage(
                     size: screenSize,
                     scale: scale,
@@ -231,39 +233,30 @@ public final class ScreenshotService {
                     return .failure(ScreenshotError.encodeFailed)
                 }
 
-                var savedURL: URL? = nil
-                if saveToDisk {
-                    do {
-                        let dirPath = (screenshotDir as NSString).expandingTildeInPath
-                        let dirURL = URL(fileURLWithPath: dirPath, isDirectory: true)
-                        try FileManager.default.createDirectory(at: dirURL, withIntermediateDirectories: true)
-                        let formatter = DateFormatter()
-                        formatter.dateFormat = "yyyy-MM-dd_HH-mm-ss"
-                        let kind = isWhiteboard ? "Whiteboard" : (cropRectInView == nil ? "FullScreen" : "Region")
-                        let fileURL = dirURL.appendingPathComponent("ScreenMark_\(kind)_\(formatter.string(from: Date())).png")
-                        try pngData.write(to: fileURL)
-                        savedURL = fileURL
-                    } catch {
-                        return .failure(error)
-                    }
+                do {
+                    let kind = isWhiteboard ? "Whiteboard" : (cropRectInView == nil ? "FullScreen" : "Region")
+                    let save = try Self.savePNG(
+                        pngData, kind: kind, directory: screenshotDir, saveToDisk: saveToDisk,
+                        copyToClipboard: copyToClipboard
+                    )
+                    return .success((SendableCGImage(image: fullImage), pngData, save))
+                } catch {
+                    return .failure(error)
                 }
-
-                return .success((SendableCGImage(image: fullImage), pngData, savedURL))
             }
 
             switch await encodeTask.value {
-            case .success(let (wrappedImage, pngData, savedURL)):
+            case .success(let (wrappedImage, pngData, save)):
                 let finalImage = wrappedImage.image
-                if copyToClipboard {
-                    pasteboard.writeImage(pngData: pngData, cgImage: finalImage, playSound: true)
-                }
+                let copied = copyToClipboard && pasteboard.writeImage(pngData: pngData, cgImage: finalImage, playSound: true)
                 completion?(.success(ScreenshotResult(
                     cgImage: finalImage,
                     pngData: pngData,
                     pixelWidth: finalImage.width,
                     pixelHeight: finalImage.height,
-                    copiedToClipboard: copyToClipboard,
-                    savedURL: savedURL
+                    copiedToClipboard: copied,
+                    savedURL: save.url,
+                    saveErrorDescription: save.errorDescription
                 )))
             case .failure(let error):
                 completion?(.failure(error))
@@ -515,6 +508,49 @@ public final class ScreenshotService {
         return img
     }
 
+    private struct SaveOutcome: Sendable {
+        var url: URL?
+        var errorDescription: String?
+    }
+
+    private nonisolated static func savePNG(
+        _ data: Data,
+        kind: String,
+        directory: String,
+        saveToDisk: Bool,
+        copyToClipboard: Bool,
+        explicitURL: URL? = nil
+    ) throws -> SaveOutcome {
+        if let explicitURL {
+            try data.write(to: explicitURL, options: .atomic)
+            return SaveOutcome(url: explicitURL)
+        }
+        guard saveToDisk else { return SaveOutcome() }
+        do {
+            let path = (directory as NSString).expandingTildeInPath
+            let folder = URL(fileURLWithPath: path, isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let formatter = DateFormatter()
+            formatter.dateFormat = "yyyy-MM-dd_HH-mm-ss"
+            let name = "ScreenMark_\(kind)_\(formatter.string(from: Date()))"
+            var index = 1
+            while true {
+                let suffix = index == 1 ? "" : "_\(index)"
+                let url = folder.appendingPathComponent("\(name)\(suffix).png")
+                do {
+                    // A second capture may finish on another queue in the same second.
+                    try data.write(to: url, options: .withoutOverwriting)
+                    return SaveOutcome(url: url)
+                } catch CocoaError.fileWriteFileExists {
+                    index += 1
+                }
+            }
+        } catch {
+            guard copyToClipboard else { throw error }
+            return SaveOutcome(errorDescription: error.localizedDescription)
+        }
+    }
+
     /// Composites region-capture annotations (including real pixel mosaic) onto a frozen display snapshot,
     /// crops to `cropRectInView`, encodes PNG & writes to disk off `@MainActor`, and writes to clipboard lazily.
     public func composeFromSnapshot(
@@ -530,9 +566,9 @@ public final class ScreenshotService {
     ) async throws -> ScreenshotResult {
         let wrappedSnapshot = SendableCGImage(image: snapshotImage)
         let now = Date().timeIntervalSinceReferenceDate
-        let screenshotDir = settings.screenshotDirectoryPath
+        let screenshotDir = settings.effectiveScreenshotDirectoryPath
 
-        let task = Task.detached(priority: .userInitiated) { () throws -> (SendableCGImage, Data, URL?) in
+        let task = Task.detached(priority: .userInitiated) { () throws -> (SendableCGImage, Data, SaveOutcome) in
             guard let fullImage = Self.renderCompositeImage(
                 size: screenSize,
                 scale: scale,
@@ -559,38 +595,26 @@ public final class ScreenshotService {
                 throw ScreenshotError.encodeFailed
             }
 
-            var savedURL: URL? = nil
-            if let explicitSaveURL {
-                try pngData.write(to: explicitSaveURL)
-                savedURL = explicitSaveURL
-            } else if saveToDisk {
-                let dirPath = (screenshotDir as NSString).expandingTildeInPath
-                let dirURL = URL(fileURLWithPath: dirPath, isDirectory: true)
-                try FileManager.default.createDirectory(at: dirURL, withIntermediateDirectories: true)
-                let formatter = DateFormatter()
-                formatter.dateFormat = "yyyy-MM-dd_HH-mm-ss"
-                let fileURL = dirURL.appendingPathComponent("ScreenMark_Region_\(formatter.string(from: Date())).png")
-                try pngData.write(to: fileURL)
-                savedURL = fileURL
-            }
-
-            return (SendableCGImage(image: cropped), pngData, savedURL)
+            let save = try Self.savePNG(
+                pngData, kind: "Region", directory: screenshotDir, saveToDisk: saveToDisk,
+                copyToClipboard: copyToClipboard, explicitURL: explicitSaveURL
+            )
+            return (SendableCGImage(image: cropped), pngData, save)
         }
 
-        let (wrappedCropped, pngData, savedURL) = try await task.value
+        let (wrappedCropped, pngData, save) = try await task.value
         let cropped = wrappedCropped.image
 
-        if copyToClipboard {
-            pasteboard.writeImage(pngData: pngData, cgImage: cropped, playSound: true)
-        }
+        let copied = copyToClipboard && pasteboard.writeImage(pngData: pngData, cgImage: cropped, playSound: true)
 
         return ScreenshotResult(
             cgImage: cropped,
             pngData: pngData,
             pixelWidth: cropped.width,
             pixelHeight: cropped.height,
-            copiedToClipboard: copyToClipboard,
-            savedURL: savedURL
+            copiedToClipboard: copied,
+            savedURL: save.url,
+            saveErrorDescription: save.errorDescription
         )
     }
 }
