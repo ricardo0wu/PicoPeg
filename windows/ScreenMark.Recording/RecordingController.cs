@@ -23,6 +23,7 @@ public sealed class RecordingController : IDisposable
     RecordingTerminalGate terminal=new();
     public bool IsRecording { get; private set; }
     public bool IsBusy { get; private set; }
+    public bool CanStop => IsBusy && recorder != null && !stopping;
     public RecordingController(bool chinese) { this.chinese=chinese; var saved=Preferences.Load(); system=saved.System;microphone=saved.Microphone;cursor=saved.Cursor;fps=new[]{15,30,60}.Contains(saved.Fps)?saved.Fps:30; if (Thread.CurrentThread.GetApartmentState()!=ApartmentState.STA) throw new InvalidOperationException("STA required"); }
     string T(string en,string zh)=>chinese?zh:en;
     public void Configure() { dispatcher.VerifyAccess(); if (!IsBusy && options==null) ShowOptions(null); }
@@ -77,7 +78,7 @@ public sealed class RecordingController : IDisposable
 
     public void Stop()
     {
-        dispatcher.VerifyAccess(); if(!IsBusy || recorder==null || stopping)return;
+        dispatcher.VerifyAccess(); if(!CanStop)return;
         stopping=true;IsRecording=false;Preferences.Log("stop-requested");
         if (controls != null)
         {
@@ -85,7 +86,7 @@ public sealed class RecordingController : IDisposable
             controls.IsEnabled = false;
         }
         timeout=new DispatcherTimer(TimeSpan.FromSeconds(20),DispatcherPriority.Background,(_,_)=>{timeout?.Stop();preservePartial=true;Finish(null,T("Recorder finalization timed out; partial recording retained for recovery.","录制收尾超时；已保留临时文件供恢复。")+" "+temporary);},dispatcher);
-        try { recorder.Stop(); } catch(Exception e) { Finish(null,e.Message); }
+        try { recorder!.Stop(); } catch(Exception e) { Finish(null,e.Message); }
     }
 
     public Task StopForExitAsync()

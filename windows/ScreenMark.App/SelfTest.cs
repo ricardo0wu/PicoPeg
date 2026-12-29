@@ -9,6 +9,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using System.Threading.Tasks;
 using System.Windows.Input;
 using System.Windows.Interop;
 namespace ScreenMark.App;
@@ -141,11 +142,60 @@ static class SelfTest {
      finally { if(popup.IsVisible)popup.Close(); }
  }
 
+ internal static void CheckTray(System.Windows.Forms.ContextMenuStrip menu,bool hasPin,bool canRestore)
+ {
+     menu.Show(new System.Drawing.Point(30,40));
+     try
+     {
+         bool Enabled(string zh,string en) => menu.Items.Cast<System.Windows.Forms.ToolStripItem>().Single(i=>i.Text==Ui.T(zh,en)).Enabled;
+         if(Enabled("关闭全部贴图","Close all pins")!=hasPin || Enabled("显示/隐藏贴图","Show/hide pins")!=hasPin ||
+            Enabled("恢复贴图","Restore last pin")!=canRestore || Enabled("停止录制","Stop recording"))
+             throw new InvalidOperationException("Tray actions did not follow the active pins or recording state");
+     }
+     finally { menu.Close(); }
+ }
+
+ static async Task CheckRecognitionRetry(BitmapSource image)
+ {
+     int writes=0, messages=0;
+     var popup=new CaptureActions(image,(_,_)=>false,()=>{});
+     void Notify(string message,string title)
+     {
+         if(string.IsNullOrWhiteSpace(message))throw new InvalidOperationException("Blank recognition feedback");
+         messages++;
+     }
+     void Copy(string text)=>writes++;
+     try
+     {
+         popup.Show();
+         foreach(bool ocr in new[]{false,true})
+         {
+             await popup.RecognizeAsync(()=>Task.FromResult<string?>(ocr?"  ":null),ocr,Copy,Notify);
+             if(!popup.IsVisible || writes!=0)throw new InvalidOperationException("Empty recognition lost the capture or wrote to the clipboard");
+         }
+         await popup.RecognizeAsync(()=>Task.FromResult<string?>("text"),true,_=>throw new IOException("Clipboard busy"),Notify);
+         if(!popup.IsVisible || messages!=3)throw new InvalidOperationException("Recognition retry was not available");
+         await popup.RecognizeAsync(()=>Task.FromResult<string?>("text"),true,Copy,Notify);
+         if(popup.IsVisible || writes!=1 || messages!=4)throw new InvalidOperationException("Recognition retry did not complete once");
+     }
+     finally { if(popup.IsVisible)popup.Close(); }
+
+     var pending=new TaskCompletionSource<string?>();
+     popup=new CaptureActions(image,(_,_)=>false,()=>{});
+     popup.Show();
+     var work=popup.RecognizeAsync(()=>pending.Task,true,Copy,Notify);
+     popup.Close();
+     pending.SetResult("late result");
+     await work;
+     if(writes!=1 || messages!=4 || popup.IsVisible)throw new InvalidOperationException("A closed capture published a late result");
+ }
+
  public static void Run(System.Windows.Application app,string directory){Directory.CreateDirectory(directory);var report=new StringBuilder();report.AppendLine($"OS={Environment.OSVersion}; OSArchitecture={System.Runtime.InteropServices.RuntimeInformation.OSArchitecture}; ProcessArchitecture={System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture}; Session={System.Diagnostics.Process.GetCurrentProcess().SessionId}; STA={System.Threading.Thread.CurrentThread.GetApartmentState()}");
  var content=new Border{Background=Brushes.MidnightBlue,Width=480,Height=240,Child=new TextBlock{Text="ScreenMark Windows\n隔离渲染测试 · Isolated render test",FontSize=24,Foreground=Brushes.White,Margin=new Thickness(20)}};
  var window=new Window{Title="ScreenMark isolated self-test",Content=content,SizeToContent=SizeToContent.WidthAndHeight,ShowActivated=false,ShowInTaskbar=false,WindowStartupLocation=WindowStartupLocation.Manual,Left=20,Top=20};
  window.ContentRendered+=async(_,_)=>{try{var image=new RenderTargetBitmap(480,240,96,96,PixelFormats.Pbgra32);image.Render(content);var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(image));using(var file=File.Create(Path.Combine(directory,"own-window.png")))png.Save(file);report.AppendLine("PASS WPF window ContentRendered and own visual PNG (no desktop capture)");
  CheckCaptureRetry(image,directory);report.AppendLine("PASS cancelled capture save retained the original image for retry");
+ await CheckRecognitionRetry(image);report.AppendLine("PASS empty OCR, missed barcode, failed copy, retry and late recognition after close");
  await CheckToolbarPlacement();report.AppendLine("PASS fixed floating toolbar and unobstructed drawing controls across visibility changes");
  await CheckDrawingToolbar();report.AppendLine("PASS toolbar Ctrl+F10, topmost drawing order and suspension");
  var store=new ScreenMark.Core.Store(Path.Combine(directory,"shelf-data"));var own=Path.Combine(store.RootPath,"test.png");File.Copy(Path.Combine(directory,"own-window.png"),own,true);store.Add(own);

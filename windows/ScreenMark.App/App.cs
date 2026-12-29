@@ -21,6 +21,7 @@ public sealed class App : System.Windows.Application
     EffectEscape? escape;
     StudioController? studio;
     RecordingController? recording;
+    readonly System.Windows.Threading.DispatcherTimer captureDelay = new() { Interval = TimeSpan.FromSeconds(3) };
     string directory = DataPaths.Media;
     [STAThread] public static void Main() { var app = new App(); app.Run(); }
     protected override void OnStartup(StartupEventArgs e)
@@ -49,29 +50,59 @@ public sealed class App : System.Windows.Application
         if(!lifecycle)escape=new(()=>new[]{"highlight","laser","spotlight","magnifier","whiteboard","guide","draw","keystrokes"}.Any(studio.IsActive),()=>studio.DismissTop());
         toolbar=new(settings,commands,key=>new[]{"draw","highlight","laser","spotlight","magnifier","whiteboard","guide","keystrokes"}.Contains(key)&&studio.IsActive(key),()=>recording.IsBusy,()=>ScreenMark.Core.AtomicJson.Write(SettingsPath,settings),ExecutePresentationCommand,studio.DismissTop);if(settings.ToolbarVisible)toolbar.Show();
         var menu = new System.Windows.Forms.ContextMenuStrip();
-        void Add(string label, Action action) => menu.Items.Add(label, null, (_, _) => Dispatcher.Invoke(() => {try{action();}catch(Exception error){System.Windows.MessageBox.Show(error.Message,"ScreenMark");}}));
-        Add(chinese ? "区域截图 · Ctrl+Alt+2" : "Region capture · Ctrl+Alt+2", Capture);
-        var captureItem=menu.Items[0];menu.Opening+=(_,_)=>captureItem.Text=(chinese?"区域截图":"Region capture")+(settings.Shortcuts.TryGetValue("capture",out var binding)?" · "+binding:"");
-        Add(chinese ? "全桌面截图" : "Capture entire desktop", () => CaptureRegion(System.Windows.Forms.SystemInformation.VirtualScreen));
-        Add(chinese ? "延时截图（3秒）" : "Capture after 3 seconds", async () => { await System.Threading.Tasks.Task.Delay(3000); Capture(); });
-        Add(chinese ? "编辑剪贴板图片" : "Edit clipboard image", () => { if(System.Windows.Clipboard.GetImage() is {} clipboardImage) studio.EditWithResult(clipboardImage,HandleOutput); });
+        void InvokeCommand(Action action)
+        {
+            try { action(); }
+            catch (Exception error) { System.Windows.MessageBox.Show(error.Message, "ScreenMark"); }
+        }
+        System.Windows.Forms.ToolStripItem Add(string label, Action action) =>
+            menu.Items.Add(label, null, (_, _) => Dispatcher.Invoke(() => InvokeCommand(action)));
+        string CaptureLabel() => Ui.Action("capture") + (settings.Shortcuts.TryGetValue("capture", out var key) ? " · " + key : "");
+        var captureItem = Add(CaptureLabel(), Capture);
+        var desktopItem = Add(chinese ? "全桌面截图" : "Capture entire desktop", commands["fullScreen"]);
+        captureDelay.Tick += (_, _) =>
+        {
+            captureDelay.Stop();
+            if (!quitting) InvokeCommand(Capture);
+        };
+        var delayItem = Add(chinese ? "延时截图（3秒）" : "Capture after 3 seconds", captureDelay.Start);
+        Add(chinese ? "编辑剪贴板图片" : "Edit clipboard image", () =>
+        {
+            if (System.Windows.Clipboard.GetImage() is {} image) studio.EditWithResult(image, HandleOutput);
+            else System.Windows.MessageBox.Show(Ui.T("剪贴板中没有图片，请先复制一张图片。", "Copy an image to the clipboard first."), "ScreenMark");
+        });
         Add(chinese ? "打开图片" : "Open image", () => {var dialog=new Microsoft.Win32.OpenFileDialog{Title=Ui.T("打开图像","Open image"),Filter=Ui.T("图像|*.png;*.jpg;*.jpeg;*.bmp","Images|*.png;*.jpg;*.jpeg;*.bmp")};PrepareDialog(dialog);if(dialog.ShowDialog()==true){var image=ImageFiles.Load(dialog.FileName);studio.EditWithResult(image,HandleOutput);}});
-        Add(chinese ? "帮助" : "Help", () => System.Windows.MessageBox.Show(Ui.T("ScreenMark\nCtrl+Alt+2：区域截图；拖动框选，单击吸附窗口，Esc 取消。\n贴图双击再次编辑，右键调整透明度或挂架。\n晾衣架拖动排序或拖出文件；悬停查看原图。\n绘制时 Ctrl+F10 显隐工具，Ctrl+F11 锁定穿透，Ctrl+加减调节。\nShift 按住临时穿透；松键或失焦恢复。\n隐藏工具或穿透时可从浮条、托盘或恢复控件找回。\nEsc 不会停止录屏。","ScreenMark\nCtrl+Alt+2 captures a region. Drag to select, click to snap, Esc to cancel.\nDouble-click a pin to edit; its menu offers opacity and hanging.\nDrag shelf cards to reorder or export; hover for the full source.\nWhile drawing: Ctrl+F10 tools, Ctrl+F11 locked passthrough, Ctrl+plus/minus size.\nHold Shift for temporary passthrough; release or focus loss restores input.\nRestore tools/input through the floating bar, tray or recovery controls.\nEsc never stops recording."),"ScreenMark"));
+        Add(chinese ? "帮助" : "Help", () => System.Windows.MessageBox.Show(Ui.T($"ScreenMark\n{CaptureLabel()}。拖动框选，单击吸附窗口，Esc 取消。\n贴图双击再次编辑，右键调整透明度或挂架。\n晾衣架拖动排序或拖出文件；悬停查看原图。\n绘制时 Ctrl+F10 显隐工具，Ctrl+F11 锁定穿透，Ctrl+加减调节。\nShift 按住临时穿透；松键或失焦恢复。\n隐藏工具或穿透时可从浮条、托盘或恢复控件找回。\nEsc 不会停止录屏。",$"ScreenMark\n{CaptureLabel()}. Drag to select, click to snap, Esc to cancel.\nDouble-click a pin to edit; its menu offers opacity and hanging.\nDrag shelf cards to reorder or export; hover for the full source.\nWhile drawing: Ctrl+F10 tools, Ctrl+F11 locked passthrough, Ctrl+plus/minus size.\nHold Shift for temporary passthrough; release or focus loss restores input.\nRestore tools/input through the floating bar, tray or recovery controls.\nEsc never stops recording."),"ScreenMark"));
         foreach (var effect in new[] { "highlight", "laser", "spotlight", "magnifier", "whiteboard", "guide", "draw", "keystrokes" })
-        { var key = effect; var labels=new Dictionary<string,string>{{"highlight","鼠标高亮"},{"laser","激光笔"},{"spotlight","聚光灯"},{"magnifier","放大镜"},{"whiteboard","白板"},{"guide","快捷键提示"},{"draw","桌面标注"},{"keystrokes","按键显示"}}; Add(Ui.Action(key), commands[key]); var effectItem=(System.Windows.Forms.ToolStripMenuItem)menu.Items[menu.Items.Count-1];menu.Opening+=(_,_)=>effectItem.Checked=studio.IsActive(key); }
+        {
+            var effectItem = (System.Windows.Forms.ToolStripMenuItem)Add(Ui.Action(effect), commands[effect]);
+            menu.Opening += (_, _) => effectItem.Checked = studio.IsActive(effect);
+        }
         foreach(var command in new[]{"sizeDown","sizeUp","toggleControls","togglePassthrough"}){var key=command;Add(Ui.Hint(key),commands[key]);}
-        Add(chinese ? "录制区域" : "Record region", RecordRegion);
-        Add(chinese ? "录制整个桌面" : "Record desktop", () => { if (!recording.IsBusy) StartRecording(System.Windows.Forms.SystemInformation.VirtualScreen); });
-        Add(chinese ? "关闭全部贴图" : "Close all pins",()=>{foreach(var pin in pins.ToArray())pin.Close();});
-        Add(chinese ? "恢复贴图" : "Restore last pin",()=>{if(lastPin!=null)ShowPin(lastPin);});
-        Add(chinese ? "显示/隐藏贴图" : "Show/hide pins",()=>{foreach(var pin in pins){if(pin.IsVisible)pin.Hide();else pin.Show();}});
+        var recordRegionItem = Add(chinese ? "录制区域" : "Record region", RecordRegion);
+        var recordDesktopItem = Add(chinese ? "录制整个桌面" : "Record desktop", () => { if (!recording.IsBusy) StartRecording(System.Windows.Forms.SystemInformation.VirtualScreen); });
+        var closePinsItem = Add(chinese ? "关闭全部贴图" : "Close all pins",()=>{foreach(var pin in pins.ToArray())pin.Close();});
+        var restorePinItem = Add(chinese ? "恢复贴图" : "Restore last pin", commands["restorePin"]);
+        var togglePinsItem = Add(chinese ? "显示/隐藏贴图" : "Show/hide pins",()=>{foreach(var pin in pins){if(pin.IsVisible)pin.Hide();else pin.Show();}});
         Add(chinese ? "晾衣架" : "Clothesline", ShowShelf);
-        Add(chinese ? "停止录制" : "Stop recording", () => recording.Stop());
+        var stopItem = Add(chinese ? "停止录制" : "Stop recording", () => recording.Stop());
         Add(chinese ? "演示设置" : "Presentation settings", () => studio.Configure());
-        Add(chinese ? "录屏设置" : "Recording settings", () => recording.Configure());
+        var recordSettingsItem = Add(chinese ? "录屏设置" : "Recording settings", () => recording.Configure());
         Add(chinese ? "快捷键设置" : "Shortcut settings", ConfigureHost);
         Add(chinese ? "显示/隐藏工具条" : "Show/hide toolbar",ToggleToolbar);
         Add(chinese ? "退出" : "Quit", Quit);
+        menu.Opening += (_, _) =>
+        {
+            bool selecting = Windows.OfType<Selection>().Any(window => window.IsVisible);
+            captureItem.Text = CaptureLabel();
+            captureItem.Enabled = desktopItem.Enabled = !selecting;
+            delayItem.Enabled = !selecting && !captureDelay.IsEnabled;
+            recordRegionItem.Enabled = recordDesktopItem.Enabled = !selecting && !recording.IsBusy;
+            recordSettingsItem.Enabled = !recording.IsBusy;
+            stopItem.Enabled = recording.CanStop;
+            closePinsItem.Enabled = togglePinsItem.Enabled = pins.Count > 0;
+            restorePinItem.Enabled = lastPin != null;
+        };
         tray = new() { Text = "ScreenMark", Icon = System.Drawing.SystemIcons.Application, ContextMenuStrip = menu, Visible = true };
         if(lifecycle)Dispatcher.BeginInvoke(new Action(()=>LifecycleTest(directory)));
     }
@@ -94,6 +125,7 @@ public sealed class App : System.Windows.Application
 
     async void LifecycleTest(string root){var log=new System.Text.StringBuilder();try{
         var image=new System.Windows.Media.Imaging.RenderTargetBitmap(320,180,96,96,System.Windows.Media.PixelFormats.Pbgra32);image.Freeze();
+        SelfTest.CheckTray(tray!.ContextMenuStrip!, hasPin:false, canRestore:false);
         for(int round=0;round<3;round++){
             commands["clothesline"]();shelf!.Close();
             foreach(var action in new[]{"pin","hang"}){
@@ -102,11 +134,13 @@ public sealed class App : System.Windows.Application
                 button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await System.Threading.Tasks.Task.Delay(150);
                 if(action=="pin"&&!pins.Any(p=>p.IsVisible))throw new InvalidOperationException("Pin missing");
                 if(action=="hang"&&shelf?.IsVisible!=true)throw new InvalidOperationException("Shelf missing");
+                if(action=="pin")SelfTest.CheckTray(tray.ContextMenuStrip!, hasPin:true, canRestore:round>0);
                 log.AppendLine("PASS production popup click "+action+" round="+round);
             }
             foreach(var pin in pins.ToArray())pin.Close();shelf?.Close();
             if(tray?.Visible!=true||toolbar?.IsVisible!=true)throw new InvalidOperationException("Resident UI lost");
-            log.AppendLine("PASS resident tray/toolbar after content close");
+            SelfTest.CheckTray(tray.ContextMenuStrip!, hasPin:false, canRestore:true);
+            log.AppendLine("PASS resident tray/toolbar after content close and context-sensitive pin commands");
         }
         if(new ScreenMark.Core.Store(root).Items.Count!=3)throw new InvalidOperationException("Restart persistence missing");
         log.AppendLine("PASS persisted shelf reload");
@@ -116,6 +150,7 @@ public sealed class App : System.Windows.Application
     {
         if (quitting) return;
         quitting = true;
+        captureDelay.Stop();
         try
         {
             if (recording != null) await recording.StopForExitAsync();
@@ -130,8 +165,17 @@ public sealed class App : System.Windows.Application
     }
     protected override void OnSessionEnding(SessionEndingCancelEventArgs e){toolbar?.CloseForExit();base.OnSessionEnding(e);}
     void ToggleToolbar(){settings.ToolbarVisible=!settings.ToolbarVisible;toolbar?.ApplyVisibility(settings.ToolbarVisible);ScreenMark.Core.AtomicJson.Write(SettingsPath,settings);}
-    void RecordRegion(){if(recording!.IsBusy)return;var hidden=toolbar?.Suspend();try{new Selection(r=>{try{StartRecording(new(r.X,r.Y,r.Width,r.Height));}catch(Exception error){System.Windows.MessageBox.Show(error.Message,"ScreenMark");}finally{hidden?.Dispose();}},cancelled:()=>hidden?.Dispose()).Show();}catch{hidden?.Dispose();throw;}}
-    void StartRecording(System.Drawing.Rectangle region){if(recording!.IsBusy)return;var hidden=toolbar?.Suspend();try{recording.Start(region,RecordingDirectory,path=>{try{RecordingCompleted(path);}finally{hidden?.Dispose();}},error=>{hidden?.Dispose();System.Windows.MessageBox.Show(error,"ScreenMark");},()=>hidden?.Dispose());}catch{hidden?.Dispose();throw;}}
+    // A new explicit capture supersedes the timer and must not stack selection overlays.
+    bool BeginSelectionRequest()
+    {
+        captureDelay.Stop();
+        if (quitting) return false;
+        if (Windows.OfType<Selection>().FirstOrDefault(window => window.IsVisible) is not { } active) return true;
+        active.Activate();
+        return false;
+    }
+    void RecordRegion(){if(recording!.IsBusy || !BeginSelectionRequest())return;var hidden=toolbar?.Suspend();try{new Selection(r=>{try{StartRecording(new(r.X,r.Y,r.Width,r.Height));}catch(Exception error){System.Windows.MessageBox.Show(error.Message,"ScreenMark");}finally{hidden?.Dispose();}},cancelled:()=>hidden?.Dispose()).Show();}catch{hidden?.Dispose();throw;}}
+    void StartRecording(System.Drawing.Rectangle region){if(recording!.IsBusy || !BeginSelectionRequest())return;var hidden=toolbar?.Suspend();try{recording.Start(region,RecordingDirectory,path=>{try{RecordingCompleted(path);}finally{hidden?.Dispose();}},error=>{hidden?.Dispose();System.Windows.MessageBox.Show(error,"ScreenMark");},()=>hidden?.Dispose());}catch{hidden?.Dispose();throw;}}
     string RecordingDirectory => DataPaths.OutputDirectory(settings.RecordingDirectory);
     void RecordingCompleted(string path) {try{store ??= new(directory);store.Add(path);if(!quitting)ShowShelf();var files=new System.Collections.Specialized.StringCollection{path};if(settings.RecordingAutoCopy)System.Windows.Clipboard.SetFileDropList(files);}catch(Exception error){System.Windows.MessageBox.Show(error.Message,"ScreenMark");}}
     void ConfigureHost() {
@@ -164,6 +208,7 @@ public sealed class App : System.Windows.Application
         dialog.AddToRecent = false;
     }
     void Capture() {
+        if (!BeginSelectionRequest()) return;
         var suspension=studio!.SuspendForCapture();
         var toolbarLease=toolbar?.Suspend();
         try {new Selection(r=>{try{CaptureRegion(new(r.X,r.Y,r.Width,r.Height));}catch(Exception error){System.Windows.MessageBox.Show(error.Message);}finally{suspension.Dispose();toolbarLease?.Dispose();}},cancelled:()=>{suspension.Dispose();toolbarLease?.Dispose();}).Show();}
@@ -172,6 +217,7 @@ public sealed class App : System.Windows.Application
     [System.Runtime.InteropServices.DllImport("dwmapi.dll")]static extern int DwmFlush();
     void CaptureRegion(System.Drawing.Rectangle bounds)
     {
+        if (!BeginSelectionRequest()) return;
         using var suspension=studio!.SuspendForCapture();
         using var toolbarLease=toolbar?.Suspend();
         DwmFlush();
